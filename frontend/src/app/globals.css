@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+:root {
+  --background: #08172e;
+  --foreground: #f1f5f9;
+  --pm-red: #c5111e;
+  --pm-red-hover: #d90429;
+  --pm-navy-dark: #051020;
+  --pm-navy-card: #0d213a;
+  --pm-navy-border: #18375e;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-pm-red: #c5111e;
+  --color-pm-red-hover: #d90429;
+  --color-pm-navy-dark: #051020;
+  --color-pm-navy-card: #0d213a;
+  --color-pm-navy-border: #18375e;
+}
+
+body {
+  background-color: #08172e;
+  color: #f1f5f9;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  overflow-x: hidden;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #08172e;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #18375e;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #254d7e;
+}
+
+.pm-navy-glass {
+  background: rgba(13, 33, 58, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.pm-navy-card {
+  background-color: #0d213a;
+  border: 1px solid #18375e;
+}
+
+.pm-soft-glow {
+  box-shadow: 0 4px 24px -2px rgba(197, 17, 30, 0.25);
+}

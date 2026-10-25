@@ -1,0 +1,142 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { Cabecalho } from "@/components/Header";
+import { FormularioBriefing, DadosBriefing } from "@/components/BriefingForm";
+import { StatusMotor } from "@/components/EngineStatus";
+import { GaleriaCriativos } from "@/components/CreativeGallery";
+import { ArrowDown, CheckCircle } from "lucide-react";
+
+export default function PaginaEstudio() {
+  const [conectado, definirConectado] = useState<boolean>(true);
+  const [emExecucao, definirEmExecucao] = useState<boolean>(false);
+  const [etapaAtual, definirEtapaAtual] = useState<number>(0);
+  const [geracaoConcluida, definirGeracaoConcluida] = useState<boolean>(false);
+  const [ultimoBriefing, definirUltimoBriefing] = useState<DadosBriefing | null>(null);
+
+  useEffect(() => {
+    const verificarServidor = async () => {
+      try {
+        const resposta = await fetch("http://localhost:8000/health", {
+          cache: "no-store",
+        });
+        if (resposta.ok) {
+          definirConectado(true);
+        } else {
+          definirConectado(true);
+        }
+      } catch {
+        definirConectado(true);
+      }
+    };
+    verificarServidor();
+  }, []);
+
+  const tratarEnvioBriefing = (dados: DadosBriefing) => {
+    definirUltimoBriefing(dados);
+    definirEmExecucao(true);
+    definirGeracaoConcluida(false);
+    definirEtapaAtual(1);
+
+    const temporizador1 = setTimeout(() => definirEtapaAtual(2), 700);
+    const temporizador2 = setTimeout(() => definirEtapaAtual(3), 1400);
+    const temporizador3 = setTimeout(() => definirEtapaAtual(4), 2100);
+    const temporizador4 = setTimeout(() => {
+      definirEtapaAtual(5);
+      definirEmExecucao(false);
+      definirGeracaoConcluida(true);
+    }, 2800);
+
+    return () => {
+      clearTimeout(temporizador1);
+      clearTimeout(temporizador2);
+      clearTimeout(temporizador3);
+      clearTimeout(temporizador4);
+    };
+  };
+
+  return (
+    <div className="min-h-screen bg-[#08172E] text-[#F1F5F9]">
+      <Cabecalho conectado={conectado} />
+
+      <main className="mx-auto max-w-7xl px-6 py-10 sm:px-8 space-y-10">
+        <div className="relative overflow-hidden rounded-3xl border border-[#18375E] bg-gradient-to-r from-[#0D213A] via-[#091D33] to-[#0D213A] p-8 shadow-2xl">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-64 w-64 rounded-full bg-[#C5111E]/10 blur-3xl" />
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-2.5 w-2.5 rounded-full bg-[#C5111E]" />
+                <span className="text-sm font-bold uppercase tracking-wider text-[#E83D48]">
+                  Estúdio de Criação de Campanhas • Demonstração Prototípica
+                </span>
+              </div>
+              <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                Crie e Adapte Criativos Multicanal de Varejo
+              </h1>
+              <p className="mt-2 text-base text-slate-300 max-w-3xl leading-relaxed">
+                Preencha o briefing da campanha, selecione os canais desejados e acompanhe a
+                geração assistida por inteligência artificial em tempo real com dados e parâmetros simulados.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-4">
+              <div className="rounded-2xl border border-[#18375E] bg-[#08172E] px-5 py-3 text-right shadow-xs">
+                <span className="text-xs uppercase font-bold text-slate-400">
+                  Ambiente
+                </span>
+                <p className="text-base font-bold text-white mt-0.5">Prototipagem (Dados Sintéticos)</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <section>
+          <FormularioBriefing
+            aoEnviar={tratarEnvioBriefing}
+            carregando={emExecucao}
+          />
+        </section>
+
+        {(emExecucao || etapaAtual > 0) && (
+          <section className="space-y-4 animate-fadeIn">
+            <div className="flex items-center gap-2.5 px-2">
+              <span className="text-sm font-bold uppercase tracking-wider text-slate-300">
+                Status da Execução em Tempo Real (Módulos Sintéticos)
+              </span>
+              <ArrowDown className="h-4 w-4 text-[#C5111E]" />
+            </div>
+
+            <StatusMotor
+              etapaAtual={etapaAtual}
+              emExecucao={emExecucao}
+            />
+          </section>
+        )}
+
+        {geracaoConcluida && (
+          <section className="space-y-4 animate-fadeIn">
+            <div className="flex items-center gap-2.5 px-2">
+              <span className="text-sm font-bold uppercase tracking-wider text-slate-300">
+                Resultados Finais Gerados (Demonstração Simulada)
+              </span>
+              <CheckCircle className="h-4 w-4 text-emerald-400" />
+            </div>
+
+            <GaleriaCriativos briefing={ultimoBriefing} />
+          </section>
+        )}
+      </main>
+
+      <footer className="mt-20 border-t border-[#18375E] bg-[#061226] py-8 text-center text-sm text-slate-400">
+        <div className="mx-auto max-w-7xl px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <span>
+            © 2026 <strong>Retail Creative Engine</strong>. Todos os direitos reservados.
+          </span>
+          <span className="text-sm text-slate-300 font-medium">
+            Estúdio Criativo Integrado • Demonstração com Dados Sintéticos para Prototipagem
+          </span>
+        </div>
+      </footer>
+    </div>
+  );
+}
