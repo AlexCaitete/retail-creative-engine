@@ -22,7 +22,7 @@ O **Retail Creative Engine** é um ecossistema inteligente de criação, automa�
 
 ---
 
-## 3. 🏗️ Arquitetura do Sistema e Agentes
+## 3. Arquitetura do Sistema e Agentes
 
 ```mermaid
 graph TD
@@ -45,7 +45,7 @@ graph TD
 
 ---
 
-## 🤖 Entidades e Agentes Especializados
+##  Entidades e Agentes Especializados
 
 ### 1. `AgenteOrquestrador`
 * **Finalidade:** Cérebro central e coordenador dos fluxos de trabalho.
