@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   Download,
   CheckCircle,
@@ -25,58 +25,161 @@ export interface ItemCriativo {
   proporcaoTela: string;
 }
 
-export interface PropriedadesGaleriaCriativos {
-  briefing?: DadosBriefing | null;
+export interface DetalheFormatoOrquestrado {
+  formato: string;
+  conteudo_criativo?: {
+    titulo_principal: string;
+    texto_apoio: string;
+    chamada_acao: string;
+    destaque_promocional: string;
+    tom_comunicacao: string;
+  };
+  diretrizes_visuais?: {
+    especificacao_tecnica?: {
+      classe_proporcao: string;
+      proporcao: string;
+      resolucao_recomendada: string;
+    };
+  };
+  auditoria_compliance?: {
+    aprovado: boolean;
+    pontuacao_conformidade: number;
+    status_regulamentar: string;
+  };
 }
 
-export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({ briefing }) => {
-  const [identificadorBaixando, definirIdentificadorBaixando] = useState<string | null>(null);
+export interface CanalOrquestrado {
+  canal: string;
+  identificador_canal: string;
+  total_formatos: number;
+  detalhes_formatos: DetalheFormatoOrquestrado[];
+}
 
-  const [criativos, definirCriativos] = useState<ItemCriativo[]>([
-    {
-      id: "criativo-1",
-      formato: "Story (9:16)",
-      canal: "Instagram / WhatsApp Status",
-      tituloPrincipal: briefing?.nomeCampanha || "Festival de Beleza & Bem-Estar",
-      textoApoio:
-        briefing?.mensagemGeral ||
-        "Cuidar de você é a nossa prioridade. Renove sua rotina de cuidados com produtos selecionados.",
-      descontoDestaque: "Até 40% OFF",
-      chamadaAcao: "Arraste para Conferir Ofertas",
-      pontuacaoConformidade: 99,
-      aprovado: true,
-      proporcaoTela: "aspect-[9/16]",
-    },
-    {
-      id: "criativo-2",
-      formato: "Feed (1:1)",
-      canal: "Instagram / Facebook",
-      tituloPrincipal: "Sua Saúde & Bem-Estar em 1º Lugar",
-      textoApoio: "Descontos exclusivos nas lojas da rede e no aplicativo oficial para toda a sua família.",
-      descontoDestaque: "Leve 3 Pague 2",
-      chamadaAcao: "Comprar nas Lojas ou App",
-      pontuacaoConformidade: 98,
-      aprovado: true,
-      proporcaoTela: "aspect-square",
-    },
-    {
-      id: "criativo-3",
-      formato: "Card Mensagem Direta",
-      canal: "WhatsApp Empresas",
-      tituloPrincipal: "Oferta Exclusiva no Clube de Benefícios",
-      textoApoio: "Peça agora pelo WhatsApp e receba em até 2 horas na sua casa com entrega rápida e segura.",
-      descontoDestaque: "Frete Grátis na 1ª Compra",
-      chamadaAcao: "Pedir pelo WhatsApp",
-      pontuacaoConformidade: 100,
-      aprovado: false,
-      proporcaoTela: "aspect-[4/5]",
-    },
-  ]);
+export interface ResultadoOrquestracao {
+  status: string;
+  identificador_sessao: string;
+  campanha: string;
+  avaliacao_estrategica?: {
+    valido: boolean;
+    total_canais_selecionados: number;
+    recomendacao_tom: string;
+  };
+  plano_execucao_canais: CanalOrquestrado[];
+  agentes_participantes: string[];
+  data_conclusao: string;
+}
+
+export interface PropriedadesGaleriaCriativos {
+  briefing?: DadosBriefing | null;
+  resultadoOrquestracao?: ResultadoOrquestracao | null;
+  carregando?: boolean;
+}
+
+export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
+  briefing,
+  resultadoOrquestracao,
+}) => {
+  const [identificadorBaixando, definirIdentificadorBaixando] = useState<string | null>(null);
+  const [aprovacoesCustomizadas, definirAprovacoesCustomizadas] = useState<Record<string, boolean>>({});
+
+  const criativosBase = useMemo<ItemCriativo[]>(() => {
+    if (resultadoOrquestracao && resultadoOrquestracao.plano_execucao_canais) {
+      const novosCriativos: ItemCriativo[] = [];
+
+      resultadoOrquestracao.plano_execucao_canais.forEach((canal, indiceCanal) => {
+        canal.detalhes_formatos?.forEach((detalhe, indiceFormato) => {
+          novosCriativos.push({
+            id: `criativo-${indiceCanal}-${indiceFormato}`,
+            formato: detalhe.formato,
+            canal: canal.canal,
+            tituloPrincipal:
+              detalhe.conteudo_criativo?.titulo_principal ||
+              briefing?.nomeCampanha ||
+              "Título da Campanha",
+            textoApoio:
+              detalhe.conteudo_criativo?.texto_apoio ||
+              briefing?.mensagemGeral ||
+              "Mensagem de suporte da campanha.",
+            descontoDestaque:
+              detalhe.conteudo_criativo?.destaque_promocional || "Oferta Especial",
+            chamadaAcao:
+              detalhe.conteudo_criativo?.chamada_acao || "Aproveite Agora",
+            pontuacaoConformidade:
+              detalhe.auditoria_compliance?.pontuacao_conformidade ?? 99,
+            aprovado: Boolean(detalhe.auditoria_compliance?.aprovado ?? true),
+            proporcaoTela:
+              detalhe.diretrizes_visuais?.especificacao_tecnica?.classe_proporcao ||
+              "aspect-square",
+          });
+        });
+      });
+
+      return novosCriativos;
+    }
+
+    return [
+      {
+        id: "criativo-1",
+        formato: "Story (9:16)",
+        canal: "Instagram / WhatsApp Status",
+        tituloPrincipal: briefing?.nomeCampanha || "Festival de Beleza & Bem-Estar",
+        textoApoio:
+          briefing?.mensagemGeral ||
+          "Cuidar de você é a nossa prioridade. Renove sua rotina de cuidados com produtos selecionados.",
+        descontoDestaque: "Até 40% OFF",
+        chamadaAcao: "Arraste para Conferir Ofertas",
+        pontuacaoConformidade: 99,
+        aprovado: true,
+        proporcaoTela: "aspect-[9/16]",
+      },
+      {
+        id: "criativo-2",
+        formato: "Feed (1:1)",
+        canal: "Instagram / Facebook",
+        tituloPrincipal: "Sua Saúde & Bem-Estar em 1º Lugar",
+        textoApoio: "Descontos exclusivos nas lojas da rede e no aplicativo oficial para toda a sua família.",
+        descontoDestaque: "Leve 3 Pague 2",
+        chamadaAcao: "Comprar nas Lojas ou App",
+        pontuacaoConformidade: 98,
+        aprovado: true,
+        proporcaoTela: "aspect-square",
+      },
+      {
+        id: "criativo-3",
+        formato: "Card Mensagem Direta",
+        canal: "WhatsApp Empresas",
+        tituloPrincipal: "Oferta Exclusiva no Clube de Benefícios",
+        textoApoio: "Peça agora pelo WhatsApp e receba em até 2 horas na sua casa com entrega rápida e segura.",
+        descontoDestaque: "Frete Grátis na 1ª Compra",
+        chamadaAcao: "Pedir pelo WhatsApp",
+        pontuacaoConformidade: 100,
+        aprovado: false,
+        proporcaoTela: "aspect-[4/5]",
+      },
+    ];
+  }, [resultadoOrquestracao, briefing]);
+
+  const criativosExibidos = useMemo(() => {
+    return criativosBase.map((item) => ({
+      ...item,
+      aprovado:
+        aprovacoesCustomizadas[item.id] !== undefined
+          ? aprovacoesCustomizadas[item.id]
+          : item.aprovado,
+    }));
+  }, [criativosBase, aprovacoesCustomizadas]);
 
   const alternarAprovacao = (id: string) => {
-    definirCriativos((anterior) =>
-      anterior.map((c) => (c.id === id ? { ...c, aprovado: !c.aprovado } : c))
-    );
+    definirAprovacoesCustomizadas((anterior) => {
+      const valorAtual =
+        anterior[id] !== undefined
+          ? anterior[id]
+          : criativosBase.find((c) => c.id === id)?.aprovado ?? false;
+      return {
+        ...anterior,
+        [id]: !valorAtual,
+      };
+    });
   };
 
   const tratarDownload = (id: string) => {
@@ -100,20 +203,20 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({ brief
             </h2>
           </div>
           <p className="mt-1.5 text-base text-slate-300">
-            Peças finalizadas, diagramadas e validadas em ambiente de demonstração com dados simulados
+            Peças diagramadas pelos agentes especializados e validadas pela auditoria regulatória
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <span className="rounded-xl border border-[#18375E] bg-[#08172E] px-4 py-2 text-sm font-semibold text-emerald-400 flex items-center gap-2">
             <CheckCircle className="h-4 w-4" />
-            Geração Concluída (Demonstração)
+            Geração Concluída ({criativosExibidos.length} Peça(s))
           </span>
         </div>
       </div>
 
       <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-        {criativos.map((item) => (
+        {criativosExibidos.map((item) => (
           <div
             key={item.id}
             className="flex flex-col justify-between overflow-hidden rounded-3xl border border-[#18375E] bg-[#08172E] shadow-xl transition-all duration-300 hover:border-[#254F85] hover:shadow-2xl"

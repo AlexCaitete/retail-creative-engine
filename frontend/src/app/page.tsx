@@ -4,8 +4,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { Cabecalho } from "@/components/Header";
 import { FormularioBriefing, DadosBriefing } from "@/components/BriefingForm";
 import { StatusMotor } from "@/components/EngineStatus";
-import { GaleriaCriativos } from "@/components/CreativeGallery";
-import { ArrowDown, CheckCircle } from "lucide-react";
+import { GaleriaCriativos, ResultadoOrquestracao } from "@/components/CreativeGallery";
+import { ArrowDown, CheckCircle, AlertTriangle } from "lucide-react";
 
 export default function PaginaEstudio() {
   const [conectado, definirConectado] = useState<boolean>(true);
@@ -13,6 +13,8 @@ export default function PaginaEstudio() {
   const [etapaAtual, definirEtapaAtual] = useState<number>(0);
   const [geracaoConcluida, definirGeracaoConcluida] = useState<boolean>(false);
   const [ultimoBriefing, definirUltimoBriefing] = useState<DadosBriefing | null>(null);
+  const [resultadoOrquestracao, definirResultadoOrquestracao] = useState<ResultadoOrquestracao | null>(null);
+  const [erroRequisicao, definirErroRequisicao] = useState<string | null>(null);
 
   const secaoStatusRef = useRef<HTMLDivElement | null>(null);
   const secaoGaleriaRef = useRef<HTMLDivElement | null>(null);
@@ -24,13 +26,9 @@ export default function PaginaEstudio() {
         const resposta = await fetch("http://localhost:8000/health", {
           cache: "no-store",
         });
-        if (resposta.ok) {
-          definirConectado(true);
-        } else {
-          definirConectado(true);
-        }
+        definirConectado(resposta.ok);
       } catch {
-        definirConectado(true);
+        definirConectado(false);
       }
     };
     verificarServidor();
@@ -40,10 +38,11 @@ export default function PaginaEstudio() {
     };
   }, []);
 
-  const tratarEnvioBriefing = (dados: DadosBriefing) => {
+  const tratarEnvioBriefing = async (dados: DadosBriefing) => {
     temporizadoresRef.current.forEach(clearTimeout);
     temporizadoresRef.current = [];
 
+    definirErroRequisicao(null);
     definirUltimoBriefing(dados);
     definirEmExecucao(true);
     definirGeracaoConcluida(false);
@@ -54,26 +53,63 @@ export default function PaginaEstudio() {
     }, 100);
     temporizadoresRef.current.push(scrollStatus);
 
-    const temporizador1 = setTimeout(() => definirEtapaAtual(2), 700);
-    const temporizador2 = setTimeout(() => definirEtapaAtual(3), 1400);
-    const temporizador3 = setTimeout(() => definirEtapaAtual(4), 2100);
-    const temporizador4 = setTimeout(() => {
+    const temporizador1 = setTimeout(() => definirEtapaAtual(2), 600);
+    const temporizador2 = setTimeout(() => definirEtapaAtual(3), 1200);
+    const temporizador3 = setTimeout(() => definirEtapaAtual(4), 1800);
+    temporizadoresRef.current.push(temporizador1, temporizador2, temporizador3);
+
+    try {
+      const resposta = await fetch("http://localhost:8000/api/v1/orquestracao/briefing", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(dados),
+      });
+
+      if (!resposta.ok) {
+        let mensagemErro = "Falha ao processar campanha no servidor de orquestração.";
+        try {
+          const corpoErro = await resposta.json();
+          if (corpoErro && corpoErro.detail) {
+            mensagemErro = corpoErro.detail;
+          }
+        } catch {
+          mensagemErro = `Erro HTTP ${resposta.status}: ${resposta.statusText}`;
+        }
+        throw new Error(mensagemErro);
+      }
+
+      const dadosOrquestrados: ResultadoOrquestracao = await resposta.json();
+      definirResultadoOrquestracao(dadosOrquestrados);
+      definirConectado(true);
+
       definirEtapaAtual(5);
       definirEmExecucao(false);
       definirGeracaoConcluida(true);
 
       const scrollGaleria = setTimeout(() => {
         secaoGaleriaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 150);
+      }, 200);
       temporizadoresRef.current.push(scrollGaleria);
-    }, 2800);
+    } catch (erroCapturado: unknown) {
+      temporizadoresRef.current.forEach(clearTimeout);
+      temporizadoresRef.current = [];
 
-    temporizadoresRef.current.push(
-      temporizador1,
-      temporizador2,
-      temporizador3,
-      temporizador4
-    );
+      definirEmExecucao(false);
+      definirEtapaAtual(0);
+      definirGeracaoConcluida(false);
+
+      const mensagemErro =
+        erroCapturado instanceof Error ? erroCapturado.message : String(erroCapturado);
+
+      const mensagemFinal =
+        mensagemErro && !mensagemErro.includes("Failed to fetch")
+          ? mensagemErro
+          : "Não foi possível conectar ao servidor FastAPI (http://localhost:8000). Certifique-se de que o back-end está em execução.";
+
+      definirErroRequisicao(mensagemFinal);
+    }
   };
 
   return (
@@ -88,7 +124,7 @@ export default function PaginaEstudio() {
               <div className="flex items-center gap-2.5">
                 <span className="flex h-2.5 w-2.5 rounded-full bg-[#C5111E]" />
                 <span className="text-sm font-bold uppercase tracking-wider text-[#E83D48]">
-                  Estúdio de Criação de Campanhas • Demonstração Prototípica
+                  Estúdio de Criação de Campanhas • Ecossistema Multicanal
                 </span>
               </div>
               <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
@@ -96,7 +132,7 @@ export default function PaginaEstudio() {
               </h1>
               <p className="mt-2 text-base text-slate-300 max-w-3xl leading-relaxed">
                 Preencha o briefing da campanha, selecione os canais desejados e acompanhe a
-                geração assistida por inteligência artificial em tempo real com dados e parâmetros simulados.
+                geração assistida por agentes especializados em tempo real integrada à API FastAPI.
               </p>
             </div>
 
@@ -105,11 +141,23 @@ export default function PaginaEstudio() {
                 <span className="text-xs uppercase font-bold text-slate-400">
                   Ambiente
                 </span>
-                <p className="text-base font-bold text-white mt-0.5">Prototipagem (Dados Sintéticos)</p>
+                <p className="text-base font-bold text-white mt-0.5">
+                  {conectado ? "API Conectada" : "Servidor Local"}
+                </p>
               </div>
             </div>
           </div>
         </div>
+
+        {erroRequisicao && (
+          <div className="rounded-2xl border border-rose-500/50 bg-rose-500/10 p-5 text-rose-200 shadow-xl flex items-start gap-3.5 animate-fadeIn">
+            <AlertTriangle className="h-6 w-6 text-rose-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h4 className="font-bold text-white">Falha na Orquestração da Campanha</h4>
+              <p className="text-sm text-rose-200 leading-relaxed">{erroRequisicao}</p>
+            </div>
+          </div>
+        )}
 
         <section className="relative z-10">
           <FormularioBriefing
@@ -123,7 +171,7 @@ export default function PaginaEstudio() {
             <section className="space-y-4 animate-fadeIn">
               <div className="flex items-center gap-2.5 px-2">
                 <span className="text-sm font-bold uppercase tracking-wider text-slate-300">
-                  Status da Execução em Tempo Real (Módulos Sintéticos)
+                  Status da Execução dos Agentes em Tempo Real
                 </span>
                 <ArrowDown className="h-4 w-4 text-[#C5111E]" />
               </div>
@@ -142,8 +190,8 @@ export default function PaginaEstudio() {
               <div className="flex items-center gap-2.5 px-2">
                 <span className="text-sm font-bold uppercase tracking-wider text-slate-300">
                   {emExecucao
-                    ? "Renderização das Artes Visuais em Andamento..."
-                    : "Resultados Finais Gerados (Demonstração Simulada)"}
+                    ? "Orquestração e Renderização Visual em Andamento..."
+                    : "Resultados Finais Gerados pelos Agentes Especializados"}
                 </span>
                 {emExecucao ? (
                   <span className="relative flex h-2.5 w-2.5">
@@ -157,6 +205,7 @@ export default function PaginaEstudio() {
 
               <GaleriaCriativos
                 briefing={ultimoBriefing}
+                resultadoOrquestracao={resultadoOrquestracao}
                 carregando={emExecucao}
               />
             </section>
@@ -170,7 +219,7 @@ export default function PaginaEstudio() {
             © 2026 <strong>Retail Creative Engine</strong>. Todos os direitos reservados.
           </span>
           <span className="text-sm text-slate-300 font-medium">
-            Estúdio Criativo Integrado • Demonstração com Dados Sintéticos para Prototipagem
+            Estúdio Criativo Integrado • Orquestração com FastAPI e Multi-Agentes
           </span>
         </div>
       </footer>

@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Sparkles, Palette, ShieldCheck, Activity, Layers } from "lucide-react";
+import { Sparkles, Palette, ShieldCheck, Activity, Layers, Bot } from "lucide-react";
 
 export interface PropriedadesCabecalho {
   conectado?: boolean;
@@ -24,6 +24,12 @@ export const Cabecalho: React.FC<PropriedadesCabecalho> = ({ conectado = true })
       caminho: "/agents",
       icone: ShieldCheck,
       ativo: caminhoAtual === "/agents",
+    },
+    {
+      nome: "Assistente Executiva",
+      caminho: "/assistente",
+      icone: Bot,
+      ativo: caminhoAtual === "/assistente",
     },
   ];
 
