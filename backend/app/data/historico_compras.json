@@ -1,0 +1,112 @@
+{
+  "descricao": "Base consolidada do histórico de compras da rede (últimos 24 meses). Índices sazonais mensais: 1.0 representa a média anual da categoria.",
+  "meses": ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"],
+  "categorias": [
+    {
+      "nome": "Dermocosméticos",
+      "faturamento_medio_mensal": 1840000,
+      "indices_sazonais": [1.0, 0.9, 0.95, 1.0, 1.35, 1.0, 0.95, 1.0, 1.0, 1.05, 1.3, 1.4]
+    },
+    {
+      "nome": "Vitaminas e Suplementos",
+      "faturamento_medio_mensal": 1320000,
+      "indices_sazonais": [1.25, 1.1, 1.05, 1.1, 1.15, 1.2, 1.15, 1.05, 0.95, 0.9, 0.95, 0.85]
+    },
+    {
+      "nome": "Antigripais e Respiratório",
+      "faturamento_medio_mensal": 960000,
+      "indices_sazonais": [0.6, 0.65, 0.8, 1.05, 1.35, 1.6, 1.65, 1.4, 1.05, 0.8, 0.65, 0.6]
+    },
+    {
+      "nome": "Protetor Solar",
+      "faturamento_medio_mensal": 780000,
+      "indices_sazonais": [1.7, 1.5, 1.15, 0.8, 0.6, 0.5, 0.5, 0.6, 0.85, 1.15, 1.4, 1.75]
+    },
+    {
+      "nome": "Higiene e Beleza",
+      "faturamento_medio_mensal": 2150000,
+      "indices_sazonais": [1.0, 0.95, 1.0, 1.0, 1.2, 1.0, 0.95, 1.0, 1.0, 1.0, 1.25, 1.4]
+    },
+    {
+      "nome": "Infantil e Maternidade",
+      "faturamento_medio_mensal": 1090000,
+      "indices_sazonais": [0.95, 1.15, 1.05, 1.0, 1.1, 0.95, 1.0, 1.0, 1.0, 1.3, 0.95, 1.05]
+    },
+    {
+      "nome": "Medicamentos de Uso Contínuo",
+      "faturamento_medio_mensal": 3420000,
+      "indices_sazonais": [1.0, 0.95, 1.0, 1.0, 1.0, 1.0, 1.05, 1.0, 1.0, 1.0, 1.0, 1.0]
+    }
+  ],
+  "segmentos_clientes": [
+    {
+      "id": "familias",
+      "nome": "Famílias",
+      "palavras_chave": ["famíl", "famil", "pais", "casa", "lar"],
+      "participacao_base": 0.32,
+      "ticket_medio": 128.5,
+      "frequencia_mensal": 2.1,
+      "afinidade_canais": {"WhatsApp": 0.9, "Instagram": 0.75, "Facebook": 0.7, "TikTok": 0.35},
+      "horarios_pico": ["12h-14h", "19h-21h"],
+      "categorias_afinidade": ["Infantil e Maternidade", "Vitaminas e Suplementos", "Higiene e Beleza"]
+    },
+    {
+      "id": "melhor_idade",
+      "nome": "Melhor Idade (60+)",
+      "palavras_chave": ["idos", "melhor idade", "terceira idade", "aposentad", "60+", "sênior", "senior"],
+      "participacao_base": 0.24,
+      "ticket_medio": 186.9,
+      "frequencia_mensal": 2.8,
+      "afinidade_canais": {"WhatsApp": 0.95, "Facebook": 0.8, "Instagram": 0.4, "TikTok": 0.1},
+      "horarios_pico": ["08h-10h", "15h-17h"],
+      "categorias_afinidade": ["Medicamentos de Uso Contínuo", "Vitaminas e Suplementos"]
+    },
+    {
+      "id": "jovens_adultos",
+      "nome": "Jovens Adultos (18-30)",
+      "palavras_chave": ["jove", "universit", "geração z", "gen z", "millennial", "estudante"],
+      "participacao_base": 0.22,
+      "ticket_medio": 96.4,
+      "frequencia_mensal": 1.4,
+      "afinidade_canais": {"TikTok": 0.9, "Instagram": 0.95, "WhatsApp": 0.6, "Facebook": 0.25},
+      "horarios_pico": ["18h-20h", "21h-23h"],
+      "categorias_afinidade": ["Dermocosméticos", "Protetor Solar", "Higiene e Beleza"]
+    },
+    {
+      "id": "gestantes_maes",
+      "nome": "Gestantes e Mães",
+      "palavras_chave": ["gestant", "mãe", "mae", "bebê", "bebe", "matern", "gravid"],
+      "participacao_base": 0.12,
+      "ticket_medio": 154.2,
+      "frequencia_mensal": 2.4,
+      "afinidade_canais": {"Instagram": 0.9, "WhatsApp": 0.85, "Facebook": 0.6, "TikTok": 0.5},
+      "horarios_pico": ["10h-12h", "20h-22h"],
+      "categorias_afinidade": ["Infantil e Maternidade", "Vitaminas e Suplementos", "Dermocosméticos"]
+    },
+    {
+      "id": "pacientes_cronicos",
+      "nome": "Pacientes Crônicos",
+      "palavras_chave": ["crônic", "cronic", "diabét", "diabet", "hipertens", "contínu", "continu"],
+      "participacao_base": 0.10,
+      "ticket_medio": 212.3,
+      "frequencia_mensal": 1.1,
+      "afinidade_canais": {"WhatsApp": 0.95, "Facebook": 0.6, "Instagram": 0.45, "TikTok": 0.15},
+      "horarios_pico": ["08h-10h", "18h-20h"],
+      "categorias_afinidade": ["Medicamentos de Uso Contínuo", "Vitaminas e Suplementos"]
+    }
+  ],
+  "datas_comerciais": [
+    {"nome": "Volta às Aulas", "mes": 2, "dia": 1, "categorias_relacionadas": ["Infantil e Maternidade", "Vitaminas e Suplementos"]},
+    {"nome": "Dia da Mulher", "mes": 3, "dia": 8, "categorias_relacionadas": ["Dermocosméticos", "Higiene e Beleza"]},
+    {"nome": "Dia das Mães", "mes": 5, "dia": 11, "categorias_relacionadas": ["Dermocosméticos", "Higiene e Beleza"]},
+    {"nome": "Dia dos Namorados", "mes": 6, "dia": 12, "categorias_relacionadas": ["Dermocosméticos", "Higiene e Beleza"]},
+    {"nome": "Início do Inverno", "mes": 6, "dia": 21, "categorias_relacionadas": ["Antigripais e Respiratório", "Vitaminas e Suplementos"]},
+    {"nome": "Dia dos Pais", "mes": 8, "dia": 10, "categorias_relacionadas": ["Higiene e Beleza", "Dermocosméticos"]},
+    {"nome": "Outubro Rosa", "mes": 10, "dia": 1, "categorias_relacionadas": ["Dermocosméticos", "Vitaminas e Suplementos"]},
+    {"nome": "Dia das Crianças", "mes": 10, "dia": 12, "categorias_relacionadas": ["Infantil e Maternidade"]},
+    {"nome": "Novembro Azul", "mes": 11, "dia": 1, "categorias_relacionadas": ["Vitaminas e Suplementos", "Medicamentos de Uso Contínuo"]},
+    {"nome": "Black Friday", "mes": 11, "dia": 27, "categorias_relacionadas": ["Dermocosméticos", "Higiene e Beleza", "Vitaminas e Suplementos"]},
+    {"nome": "Início do Verão", "mes": 12, "dia": 21, "categorias_relacionadas": ["Protetor Solar", "Dermocosméticos"]},
+    {"nome": "Natal", "mes": 12, "dia": 25, "categorias_relacionadas": ["Dermocosméticos", "Higiene e Beleza", "Infantil e Maternidade"]}
+  ]
+}

@@ -13,11 +13,12 @@ O **Retail Creative Engine** é um ecossistema inteligente de criação, automa�
 * **Comunicação em Tempo Real:** WebSockets (`/api/v1/stream/assistente-executivo`) para interação bidirecional com o assistente inteligente.
 * **Controle de Versão & Qualidade:** Git, GitHub (branch `feature/agente-orquestrador-backend`), Linter (ESLint).
 * **Docker & DevOps:** Dockerfile do back-end (Python/FastAPI), Dockerfile multi-stage do front-end (Next.js standalone) e `docker-compose.yml` que sobe tudo com um único comando, com *health check*.
+* **IA Generativa de Imagens:** Integração com a API de imagens da OpenAI (`gpt-image-1`, configurável), acionada sob demanda pelo `AgenteSinteseVisual`.
 
 ### Tecnologias e Módulos Futuros (Próximas Fases)
 * **Banco de Dados Relacional:** SQLite / PostgreSQL para persistência de campanhas e histórico de auditorias.
 * **Banco de Dados Vetorial:** ChromaDB ou Qdrant para busca semântica de regulamentações da Anvisa.
-* **IA Generativa de Imagens:** Integração com APIs de difusão para renderização gráfica automatizada (DALL-E, Stable Diffusion ou Imagen).
+* **IA Generativa de Imagens (expansão):** Suporte a provedores adicionais além da OpenAI (Stable Diffusion, Imagen) e composição automática da arte final sobre a imagem gerada.
 * **Protocolo MCP (*Model Context Protocol*):** Padronização oficial da comunicação e descoberta de ferramentas entre os agentes.
 
 ---
@@ -30,16 +31,25 @@ graph TD
     Controller --> Orchestrator[Agente Orquestrador]
     
     subgraph Ecossistema de Agentes
-        Orchestrator --> Copy[Agente Copywriting]
+        Orchestrator --> Analise[Agente Análise Comportamental]
+        Analise --> Copy[Agente Copywriting]
+        Orchestrator --> Copy
         Orchestrator --> Design[Agente Design]
         Orchestrator --> Compliance[Agente Compliance]
+        Orchestrator --> Sintese[Agente Síntese Visual]
+        Orchestrator --> Otimizacao[Agente Otimização Contínua]
     end
 
+    Historico[(Histórico de Compras e Sazonalidade)] --> Analise
     Copy --> Audit[Auditoria de Conteúdo]
     Design --> Audit
     Compliance --> Audit
-    
-    Audit --> Response[Resposta Consolidada / API]
+    Audit --> Sintese
+    Sintese -.->|Sob demanda| OpenAI[API de Imagens OpenAI]
+
+    Sintese --> Response[Resposta Consolidada / API]
+    Metricas[Métricas Pós-Publicação] --> Otimizacao
+    Otimizacao -.->|Aprendizado: ajuste de destaque e previsão| Orchestrator
     Controller -.->|Tempo Real| Chat[Servico Chat Assistente]
 ```
 
@@ -67,6 +77,39 @@ graph TD
 * **Finalidade:** Interface conversacional em tempo real.
 * **Atividades:** Gerencia o canal WebSocket (`/api/v1/stream/assistente-executivo`) para interagir com a equipe e sugerir melhorias baseadas no contexto.
 
+### 6. `AgenteAnaliseComportamental`
+* **Arquivo:** `backend/app/agents/analise_comportamental.py`
+* **Finalidade:** Análise de dados e do comportamento do cliente, a partir do histórico de compras e da sazonalidade.
+* **Base de dados:** `backend/app/data/historico_compras.json`, com índices sazonais mensais por categoria, segmentos de clientes (ticket médio, frequência, afinidade por canal, horários de pico) e calendário de datas comerciais.
+* **Atividades:**
+  * Identifica o segmento de clientes a partir do texto do público-alvo. Exemplos: "idosos" → Melhor Idade, "gestantes" → Gestantes e Mães. Sem correspondência, usa uma média ponderada de toda a base.
+  * Ordena as categorias por oportunidade no mês atual (índice sazonal × afinidade do segmento) e indica a tendência para o próximo mês.
+  * Lista as datas comerciais dos próximos 60 dias (ex.: Outubro Rosa, Black Friday).
+  * Recomenda canais e horários de publicação e alerta quando o briefing escolhe um canal com baixa afinidade histórica.
+  * A categoria de maior oportunidade orienta o tema visual gerado pelo `AgenteSinteseVisual`.
+
+### 7. `AgenteSinteseVisual`
+* **Arquivo:** `backend/app/agents/sintese_visual.py`
+* **Finalidade:** Geração e síntese visual integrada à IA generativa de imagens.
+* **Atividades:**
+  * Monta o **prompt de geração** a partir do conceito criativo (Copywriting), da paleta e da proporção (Design) e da categoria em alta (Análise Comportamental), junto com um **prompt negativo** alinhado às restrições sanitárias.
+  * Define a **composição em camadas**: imagem base, gradiente de legibilidade, selo promocional, título, CTA, aviso legal e elementos obrigatórios da marca.
+  * Gera uma **prévia SVG** do criativo na resolução do formato, de forma instantânea e sem depender de chave de API.
+  * Sob demanda, gera a **imagem base com IA** pela API da OpenAI (`POST /api/v1/sintese-visual/gerar`), salva o arquivo e o disponibiliza em `/criativos/<arquivo>.png`.
+* **Configuração:** defina `OPENAI_API_KEY` (e, opcionalmente, `OPENAI_IMAGE_MODEL`) em `backend/.env`. Sem a chave, o restante do fluxo funciona normalmente e só a geração por IA fica indisponível.
+
+### 8. `AgenteOtimizacaoContinua`
+* **Arquivo:** `backend/app/agents/otimizacao_continua.py`
+* **Finalidade:** Analytics pós-publicação e aprendizado evolutivo.
+* **Como o aprendizado funciona:** cada combinação de canal e formato começa com um **benchmark de mercado** de CTR e de taxa de conversão. A cada métrica registrada, a estimativa é atualizada por **suavização bayesiana**: com poucos dados, prevalece o benchmark; conforme as impressões se acumulam, prevalece o desempenho real observado, e o nível de confiança sobe.
+* **Atividades:**
+  * Registra impressões, cliques e conversões de cada publicação e devolve a estimativa antes e depois do registro.
+  * Inclui em cada criativo do briefing uma **previsão de desempenho** (`previsao_desempenho`).
+  * Aprende qual **mecânica promocional** (ex.: "Leve 3 Pague 2") converte melhor. Com pelo menos 3 publicações e ganho estimado de 15% ou mais, o orquestrador **substitui automaticamente** o destaque da nova campanha e registra o ajuste em `ajuste_aprendizado`. O texto ajustado continua passando pela auditoria de Compliance.
+  * Gera um relatório com ranking de canais e formatos, ranking de mecânicas promocionais e recomendações acionáveis.
+  * Permite **simular a publicação** da última campanha para demonstrar o ciclo de aprendizado sem dados reais.
+* **Observação:** assim como o contexto do orquestrador, o histórico de aprendizado fica em memória e é reiniciado quando o servidor reinicia.
+
 ---
 
 ## ⚙️ Fluxo de Requisições (Controller, Service e Memória)
@@ -84,7 +127,10 @@ graph LR
 
 ## 4. Funcionalidades Implementadas
 * **Estúdio de Criação Dinâmico:** Formulário de briefing estruturado com validações rigorosas em tempo real.
-* **Orquestração Automatizada de Campanhas:** Disparo de dados via API que aciona simultaneamente Copy, Design e Compliance.
+* **Orquestração Automatizada de Campanhas:** Disparo de dados via API que aciona em cadeia Análise Comportamental, Copy, Design, Compliance, Síntese Visual e Otimização Contínua.
+* **Inteligência de Cliente e Sazonalidade:** Recomendações de categorias, canais, horários e datas comerciais com base no histórico de compras.
+* **Síntese Visual com IA Generativa:** Prompt de imagem, composição em camadas, prévia SVG instantânea e geração da imagem base via OpenAI.
+* **Ciclo de Aprendizagem Contínua:** Registro de métricas pós-publicação, previsão de desempenho por canal e formato e ajuste automático da mecânica promocional.
 * **Assistente Executivo com WebSocket:** Canal de comunicação bidirecional de baixa latência para interação conversacional com IA.
 * **Auditoria Sanitária Ativa:** Validação automática contra propagandas enganosas ou restrições da Anvisa.
 
@@ -126,7 +172,7 @@ Embora o projeto utilize uma arquitetura enxuta baseada em microsserviços FastA
 
 ### 3. Orquestração de Briefing
 * **URL:** `POST /api/v1/orquestracao/briefing`
-* **Descrição:** Recebe o briefing preenchido, executa a cadeia de agentes especializados e retorna o plano completo de canais, criativos e auditoria.
+* **Descrição:** Recebe o briefing preenchido, executa a cadeia de agentes especializados e retorna o plano completo de canais, criativos e auditoria. A resposta inclui `analise_comportamental`, `recomendacoes_otimizacao` e, em cada formato, `sintese_visual` (prompt, composição e prévia SVG), `previsao_desempenho` e `ajuste_aprendizado`.
 * **Payload Exemplo (JSON):**
 
 ```json
@@ -149,6 +195,50 @@ Embora o projeto utilize uma arquitetura enxuta baseada em microsserviços FastA
 ### 4. WebSocket do Assistente Executivo
 * **URL:** `WS /api/v1/stream/assistente-executivo`
 * **Descrição:** Canal bidirecional em tempo real para o chat com o assistente inteligente. Envia mensagem inicial contextualizada ao conectar e escuta mensagens subsequentes.
+
+### 5. Análise de Comportamento do Cliente
+* **URL:** `GET /api/v1/analise/comportamento?publico_alvo=idosos&canais=WhatsApp,TikTok`
+* **Descrição:** Executa o `AgenteAnaliseComportamental` de forma isolada e retorna o segmento identificado, as categorias prioritárias do mês, as datas comerciais próximas, os canais e horários recomendados e os insights.
+
+### 6. Geração de Imagem com IA
+* **URL:** `POST /api/v1/sintese-visual/gerar`
+* **Descrição:** Gera a imagem base do criativo pela API da OpenAI. Use o `prompt_geracao` e a `proporcao` retornados em `sintese_visual` pelo briefing. Retorna `url_imagem` (ex.: `/criativos/criativo_20261026_....png`, servido pelo próprio back-end).
+* **Erros:** `503` quando `OPENAI_API_KEY` não está configurada; `502` quando o provedor falha.
+* **Payload Exemplo (JSON):**
+
+```json
+{
+  "prompt": "Fotografia publicitária profissional para varejo farmacêutico: ...",
+  "proporcao": "9:16"
+}
+```
+
+### 7. Registro de Métricas Pós-Publicação
+* **URL:** `POST /api/v1/otimizacao/metricas`
+* **Descrição:** Registra o desempenho real de uma publicação e realimenta o `AgenteOtimizacaoContinua`. Valida o funil: cliques não podem passar das impressões, nem conversões dos cliques (`422` caso contrário).
+* **Payload Exemplo (JSON):**
+
+```json
+{
+  "canal": "Instagram",
+  "formato": "Story",
+  "impressoes": 20000,
+  "cliques": 180,
+  "conversoes": 9,
+  "campanha": "Saúde e Bem-Estar",
+  "destaque_promocional": "Leve 3 Pague 2"
+}
+```
+
+### 8. Simulação de Publicação (Demonstração)
+* **URL:** `POST /api/v1/otimizacao/simular-publicacao?semente=42`
+* **Descrição:** Gera métricas sintéticas, próximas dos benchmarks de mercado, para todos os formatos da última campanha orquestrada e as registra no ciclo de aprendizado. Retorna `409` se nenhum briefing foi enviado ainda.
+
+### 9. Relatório de Otimização
+* **URL:** `GET /api/v1/otimizacao/relatorio`
+* **Descrição:** Retorna os ciclos de aprendizado, os totais consolidados, o ranking de canais e formatos, o ranking de mecânicas promocionais e as recomendações.
+
+> 💡 **Roteiro de demonstração do aprendizado:** envie um briefing → chame `simular-publicacao` (ou registre métricas reais) algumas vezes → consulte o `relatorio` → envie um novo briefing e compare `previsao_desempenho` e `ajuste_aprendizado`. Todos os endpoints podem ser testados pelo Swagger em http://localhost:8000/docs.
 
 ---
 

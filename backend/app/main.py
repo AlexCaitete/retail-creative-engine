@@ -1,8 +1,14 @@
 from typing import List, Optional
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, model_validator
+
+load_dotenv()
+
 from app.agents.orquestrador import AgenteOrquestrador
+from app.agents.sintese_visual import DIRETORIO_CRIATIVOS
 from app.services.chat_servico import ServicoChatAssistente
 
 
@@ -19,6 +25,30 @@ class RequisicaoBriefing(BaseModel):
     mensagemGeral: str = Field(..., min_length=2)
     canais: List[FormatoCanal] = Field(..., min_items=1)
     modoOperacao: Optional[str] = Field(default="Padrao")
+
+
+class RequisicaoSinteseVisual(BaseModel):
+    prompt: str = Field(..., min_length=10)
+    proporcao: str = Field(default="1:1", pattern=r"^(1:1|4:5|9:16)$")
+
+
+class RequisicaoMetricasPublicacao(BaseModel):
+    canal: str = Field(..., min_length=1)
+    formato: str = Field(..., min_length=1)
+    impressoes: int = Field(..., ge=1)
+    cliques: int = Field(..., ge=0)
+    conversoes: int = Field(..., ge=0)
+    campanha: Optional[str] = None
+    destaque_promocional: Optional[str] = None
+    receita: Optional[float] = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def validar_funil(self):
+        if self.cliques > self.impressoes:
+            raise ValueError("O número de cliques não pode ser maior que o de impressões.")
+        if self.conversoes > self.cliques:
+            raise ValueError("O número de conversões não pode ser maior que o de cliques.")
+        return self
 
 
 aplicativo = FastAPI(
@@ -42,6 +72,9 @@ aplicativo.add_middleware(
 
 orquestrador_padrao = AgenteOrquestrador(identificador_sessao="sessao_global_varejo")
 servico_chat_global = ServicoChatAssistente()
+
+DIRETORIO_CRIATIVOS.mkdir(parents=True, exist_ok=True)
+aplicativo.mount("/criativos", StaticFiles(directory=DIRETORIO_CRIATIVOS), name="criativos")
 
 
 @aplicativo.get("/")
@@ -107,6 +140,57 @@ def orquestrar_briefing_campanha(requisicao: RequisicaoBriefing):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Erro inesperado durante o processamento da campanha: {str(erro_inesperado)}",
         )
+
+
+@aplicativo.get("/api/v1/analise/comportamento")
+def analisar_comportamento_cliente(publico_alvo: str = "", canais: Optional[str] = None):
+    canais_selecionados = [canal.strip() for canal in canais.split(",")] if canais else None
+    return orquestrador_padrao.agente_analise.analisar_comportamento(publico_alvo, canais_selecionados)
+
+
+@aplicativo.post("/api/v1/sintese-visual/gerar", status_code=status.HTTP_200_OK)
+def gerar_imagem_criativo(requisicao: RequisicaoSinteseVisual):
+    agente = orquestrador_padrao.agente_sintese_visual
+    if not agente.ia_disponivel():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Geração de imagens por IA indisponível: defina OPENAI_API_KEY no arquivo backend/.env.",
+        )
+
+    try:
+        return agente.renderizar_com_ia(requisicao.prompt, requisicao.proporcao)
+    except Exception as erro_geracao:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"O provedor de IA generativa não conseguiu gerar a imagem: {str(erro_geracao)}",
+        )
+
+
+@aplicativo.post("/api/v1/otimizacao/metricas", status_code=status.HTTP_201_CREATED)
+def registrar_metricas_publicacao(requisicao: RequisicaoMetricasPublicacao):
+    return orquestrador_padrao.agente_otimizacao.registrar_metricas(requisicao.model_dump())
+
+
+@aplicativo.post("/api/v1/otimizacao/simular-publicacao", status_code=status.HTTP_201_CREATED)
+def simular_publicacao_ultima_campanha(semente: Optional[int] = None):
+    plano = orquestrador_padrao.ultimo_resultado.get("plano_execucao_canais")
+    if not plano:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Nenhuma campanha foi orquestrada ainda. Envie um briefing antes de simular a publicação.",
+        )
+
+    resultados = orquestrador_padrao.agente_otimizacao.simular_publicacao(plano, semente)
+    return {
+        "campanha": orquestrador_padrao.ultimo_resultado.get("campanha"),
+        "publicacoes_simuladas": len(resultados),
+        "resultados": resultados,
+    }
+
+
+@aplicativo.get("/api/v1/otimizacao/relatorio")
+def obter_relatorio_otimizacao():
+    return orquestrador_padrao.agente_otimizacao.gerar_relatorio()
 
 
 @aplicativo.websocket("/api/v1/stream/assistente-executivo")
