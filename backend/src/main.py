@@ -1,5 +1,3 @@
-"""PM Creative Engine - Orchestrator Entrypoint."""
-
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
@@ -11,11 +9,8 @@ load_dotenv()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Lifespan context manager for startup and shutdown routines."""
-    # Startup: Initialize MCP clients, agent pools, and database connections
     print("🚀 Initializing PM Creative Engine Orchestrator...")
     yield
-    # Shutdown: Clean up connections and resources
     print("🛑 Shutting down PM Creative Engine Orchestrator...")
 
 
@@ -26,7 +21,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Configure CORS for local development and containerized frontend
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -42,7 +36,6 @@ app.add_middleware(
 
 @app.get("/")
 async def root():
-    """Root endpoint verifying orchestrator availability."""
     return {
         "name": "PM Creative Engine Orchestrator",
         "status": "operational",
@@ -53,7 +46,6 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    """Health check endpoint for Docker / orchestration probes."""
     return {
         "status": "healthy",
         "environment": os.getenv("ENVIRONMENT", "development"),

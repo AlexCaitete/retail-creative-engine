@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Cabecalho } from "@/components/Header";
 import { FormularioBriefing, DadosBriefing } from "@/components/BriefingForm";
 import { StatusMotor } from "@/components/EngineStatus";
@@ -13,6 +13,10 @@ export default function PaginaEstudio() {
   const [etapaAtual, definirEtapaAtual] = useState<number>(0);
   const [geracaoConcluida, definirGeracaoConcluida] = useState<boolean>(false);
   const [ultimoBriefing, definirUltimoBriefing] = useState<DadosBriefing | null>(null);
+
+  const secaoStatusRef = useRef<HTMLDivElement | null>(null);
+  const secaoGaleriaRef = useRef<HTMLDivElement | null>(null);
+  const temporizadoresRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
     const verificarServidor = async () => {
@@ -30,13 +34,25 @@ export default function PaginaEstudio() {
       }
     };
     verificarServidor();
+
+    return () => {
+      temporizadoresRef.current.forEach(clearTimeout);
+    };
   }, []);
 
   const tratarEnvioBriefing = (dados: DadosBriefing) => {
+    temporizadoresRef.current.forEach(clearTimeout);
+    temporizadoresRef.current = [];
+
     definirUltimoBriefing(dados);
     definirEmExecucao(true);
     definirGeracaoConcluida(false);
     definirEtapaAtual(1);
+
+    const scrollStatus = setTimeout(() => {
+      secaoStatusRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 100);
+    temporizadoresRef.current.push(scrollStatus);
 
     const temporizador1 = setTimeout(() => definirEtapaAtual(2), 700);
     const temporizador2 = setTimeout(() => definirEtapaAtual(3), 1400);
@@ -45,14 +61,19 @@ export default function PaginaEstudio() {
       definirEtapaAtual(5);
       definirEmExecucao(false);
       definirGeracaoConcluida(true);
+
+      const scrollGaleria = setTimeout(() => {
+        secaoGaleriaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 150);
+      temporizadoresRef.current.push(scrollGaleria);
     }, 2800);
 
-    return () => {
-      clearTimeout(temporizador1);
-      clearTimeout(temporizador2);
-      clearTimeout(temporizador3);
-      clearTimeout(temporizador4);
-    };
+    temporizadoresRef.current.push(
+      temporizador1,
+      temporizador2,
+      temporizador3,
+      temporizador4
+    );
   };
 
   return (
@@ -90,7 +111,7 @@ export default function PaginaEstudio() {
           </div>
         </div>
 
-        <section>
+        <section className="relative z-10">
           <FormularioBriefing
             aoEnviar={tratarEnvioBriefing}
             carregando={emExecucao}
@@ -98,32 +119,48 @@ export default function PaginaEstudio() {
         </section>
 
         {(emExecucao || etapaAtual > 0) && (
-          <section className="space-y-4 animate-fadeIn">
-            <div className="flex items-center gap-2.5 px-2">
-              <span className="text-sm font-bold uppercase tracking-wider text-slate-300">
-                Status da Execução em Tempo Real (Módulos Sintéticos)
-              </span>
-              <ArrowDown className="h-4 w-4 text-[#C5111E]" />
-            </div>
+          <div ref={secaoStatusRef} className="scroll-mt-24">
+            <section className="space-y-4 animate-fadeIn">
+              <div className="flex items-center gap-2.5 px-2">
+                <span className="text-sm font-bold uppercase tracking-wider text-slate-300">
+                  Status da Execução em Tempo Real (Módulos Sintéticos)
+                </span>
+                <ArrowDown className="h-4 w-4 text-[#C5111E]" />
+              </div>
 
-            <StatusMotor
-              etapaAtual={etapaAtual}
-              emExecucao={emExecucao}
-            />
-          </section>
+              <StatusMotor
+                etapaAtual={etapaAtual}
+                emExecucao={emExecucao}
+              />
+            </section>
+          </div>
         )}
 
-        {geracaoConcluida && (
-          <section className="space-y-4 animate-fadeIn">
-            <div className="flex items-center gap-2.5 px-2">
-              <span className="text-sm font-bold uppercase tracking-wider text-slate-300">
-                Resultados Finais Gerados (Demonstração Simulada)
-              </span>
-              <CheckCircle className="h-4 w-4 text-emerald-400" />
-            </div>
+        {(geracaoConcluida || emExecucao) && (
+          <div ref={secaoGaleriaRef} className="scroll-mt-24">
+            <section className="space-y-4 animate-fadeIn">
+              <div className="flex items-center gap-2.5 px-2">
+                <span className="text-sm font-bold uppercase tracking-wider text-slate-300">
+                  {emExecucao
+                    ? "Renderização das Artes Visuais em Andamento..."
+                    : "Resultados Finais Gerados (Demonstração Simulada)"}
+                </span>
+                {emExecucao ? (
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500" />
+                  </span>
+                ) : (
+                  <CheckCircle className="h-4 w-4 text-emerald-400" />
+                )}
+              </div>
 
-            <GaleriaCriativos briefing={ultimoBriefing} />
-          </section>
+              <GaleriaCriativos
+                briefing={ultimoBriefing}
+                carregando={emExecucao}
+              />
+            </section>
+          </div>
         )}
       </main>
 

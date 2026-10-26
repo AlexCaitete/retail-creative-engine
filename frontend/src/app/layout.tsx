@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { AssistenteExecutivo } from "@/components/AssistenteExecutivo";
 
 const fonteGeistSans = Geist({
   variable: "--font-geist-sans",
@@ -31,6 +32,7 @@ export default function LayoutRaiz({ children }: PropriedadesRaiz) {
         className={`${fonteGeistSans.variable} ${fonteGeistMono.variable} min-h-screen bg-[#08172E] text-[#F1F5F9] text-base antialiased selection:bg-[#C5111E] selection:text-white`}
       >
         {children}
+        <AssistenteExecutivo />
       </body>
     </html>
   );
