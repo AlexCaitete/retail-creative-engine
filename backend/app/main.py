@@ -54,6 +54,11 @@ def rota_raiz():
     }
 
 
+@aplicativo.get("/health")
+def verificar_saude():
+    return {"status": "ok"}
+
+
 @aplicativo.get("/status-orquestrador")
 def obter_status_orquestrador():
     return {

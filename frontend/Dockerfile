@@ -1,20 +1,36 @@
-FROM node:20-alpine
-
+# ---------- Etapa 1: dependências ----------
+FROM node:20-alpine AS deps
 WORKDIR /app
 
-ENV NODE_ENV=development \
-    PORT=3000 \
-    HOSTNAME="0.0.0.0"
+COPY package.json package-lock.json ./
+RUN npm ci
 
-# Install dependencies based on lockfile
-COPY package*.json ./
-RUN npm install
+# ---------- Etapa 2: build ----------
+FROM node:20-alpine AS builder
+WORKDIR /app
 
-# Copy application source
+ENV NEXT_TELEMETRY_DISABLED=1
+
+COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+RUN npm run build
 
-# Expose default Next.js development port
+# ---------- Etapa 3: runtime ----------
+FROM node:20-alpine AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+
+# Saída standalone do Next.js (next.config.ts -> output: "standalone")
+COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/.next/standalone ./
+COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+
+USER node
+
 EXPOSE 3000
 
-# Start development server with hot-reload
-CMD ["npm", "run", "dev"]
+CMD ["node", "server.js"]
