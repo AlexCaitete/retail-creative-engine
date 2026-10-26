@@ -9,6 +9,15 @@ import {
   ThumbsUp,
   ShieldCheck,
   Layers,
+  Brain,
+  Users,
+  TrendingUp,
+  CalendarDays,
+  Lightbulb,
+  Image as IconeImagem,
+  LayoutTemplate,
+  ChartLine,
+  WandSparkles,
 } from "lucide-react";
 import { DadosBriefing } from "./BriefingForm";
 
@@ -23,6 +32,44 @@ export interface ItemCriativo {
   pontuacaoConformidade: number;
   aprovado: boolean;
   proporcaoTela: string;
+  previaSvg?: string;
+  previsao?: PrevisaoDesempenho;
+  ajuste?: AjusteAprendizado | null;
+}
+
+export interface PrevisaoDesempenho {
+  conversoes_por_mil_impressoes: number;
+  indice_desempenho: number;
+  classificacao: "acima_do_benchmark" | "dentro_do_benchmark" | "abaixo_do_benchmark";
+  nivel_confianca: "baixa" | "media" | "alta";
+  fonte: "benchmark_mercado" | "aprendizado_historico";
+  publicacoes_analisadas: number;
+}
+
+export interface AjusteAprendizado {
+  destaque_original: string;
+  destaque_aplicado: string;
+  ganho_estimado_conversao: number;
+}
+
+export interface AnaliseComportamental {
+  mes_referencia: string;
+  segmento_identificado: {
+    nome: string;
+    ticket_medio: number;
+    frequencia_compra_mensal: number;
+  };
+  categorias_prioritarias: {
+    categoria: string;
+    indice_sazonal: number;
+    tendencia_proximo_mes: "alta" | "estavel" | "queda";
+  }[];
+  datas_comerciais_proximas: {
+    nome: string;
+    dias_restantes: number;
+  }[];
+  horarios_pico_publicacao: string[];
+  insights: string[];
 }
 
 export interface DetalheFormatoOrquestrado {
@@ -46,6 +93,12 @@ export interface DetalheFormatoOrquestrado {
     pontuacao_conformidade: number;
     status_regulamentar: string;
   };
+  sintese_visual?: {
+    previa_svg: string;
+    prompt_geracao: string;
+  };
+  previsao_desempenho?: PrevisaoDesempenho;
+  ajuste_aprendizado?: AjusteAprendizado | null;
 }
 
 export interface CanalOrquestrado {
@@ -64,7 +117,9 @@ export interface ResultadoOrquestracao {
     total_canais_selecionados: number;
     recomendacao_tom: string;
   };
+  analise_comportamental?: AnaliseComportamental;
   plano_execucao_canais: CanalOrquestrado[];
+  recomendacoes_otimizacao?: string[];
   agentes_participantes: string[];
   data_conclusao: string;
 }
@@ -81,6 +136,14 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
 }) => {
   const [identificadorBaixando, definirIdentificadorBaixando] = useState<string | null>(null);
   const [aprovacoesCustomizadas, definirAprovacoesCustomizadas] = useState<Record<string, boolean>>({});
+  const [modosLayout, definirModosLayout] = useState<Record<string, boolean>>({});
+
+  const analise = resultadoOrquestracao?.analise_comportamental;
+  const recomendacaoOtimizacao = resultadoOrquestracao?.recomendacoes_otimizacao?.[0];
+
+  const alternarModoVisual = (id: string) => {
+    definirModosLayout((anterior) => ({ ...anterior, [id]: !anterior[id] }));
+  };
 
   const criativosBase = useMemo<ItemCriativo[]>(() => {
     if (resultadoOrquestracao && resultadoOrquestracao.plano_execucao_canais) {
@@ -110,6 +173,9 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
             proporcaoTela:
               detalhe.diretrizes_visuais?.especificacao_tecnica?.classe_proporcao ||
               "aspect-square",
+            previaSvg: detalhe.sintese_visual?.previa_svg,
+            previsao: detalhe.previsao_desempenho,
+            ajuste: detalhe.ajuste_aprendizado,
           });
         });
       });
@@ -215,12 +281,102 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
         </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+      {analise && (
+        <div className="mt-8 rounded-2xl border border-[#18375E] bg-[#08172E] p-6">
+          <div className="flex items-center gap-2.5">
+            <Brain className="h-5 w-5 text-[#E83D48]" />
+            <h3 className="text-lg font-bold text-white">Inteligência de Cliente & Aprendizado</h3>
+          </div>
+
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="rounded-xl border border-[#18375E] bg-[#0D213A] p-4">
+              <span className="flex items-center gap-1.5 text-xs font-bold uppercase text-slate-400">
+                <Users className="h-3.5 w-3.5" /> Segmento identificado
+              </span>
+              <p className="mt-1.5 text-base font-bold text-white">{analise.segmento_identificado.nome}</p>
+              <p className="mt-0.5 text-xs text-slate-300">
+                Ticket médio R$ {analise.segmento_identificado.ticket_medio.toFixed(2).replace(".", ",")} • pico{" "}
+                {analise.horarios_pico_publicacao.join(" e ")}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#18375E] bg-[#0D213A] p-4">
+              <span className="flex items-center gap-1.5 text-xs font-bold uppercase text-slate-400">
+                <TrendingUp className="h-3.5 w-3.5" /> Em alta em {analise.mes_referencia}
+              </span>
+              <p className="mt-1.5 text-base font-bold text-white">
+                {analise.categorias_prioritarias[0]?.categoria}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-300">
+                Índice sazonal {analise.categorias_prioritarias[0]?.indice_sazonal.toFixed(2)} • tendência{" "}
+                {analise.categorias_prioritarias[0]?.tendencia_proximo_mes}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#18375E] bg-[#0D213A] p-4">
+              <span className="flex items-center gap-1.5 text-xs font-bold uppercase text-slate-400">
+                <CalendarDays className="h-3.5 w-3.5" /> Próxima data comercial
+              </span>
+              <p className="mt-1.5 text-base font-bold text-white">
+                {analise.datas_comerciais_proximas[0]?.nome ?? "Nenhuma nos próximos 60 dias"}
+              </p>
+              {analise.datas_comerciais_proximas[0] && (
+                <p className="mt-0.5 text-xs text-slate-300">
+                  Em {analise.datas_comerciais_proximas[0].dias_restantes} dias
+                </p>
+              )}
+            </div>
+          </div>
+
+          <ul className="mt-5 space-y-2">
+            {[...analise.insights.slice(0, 2), ...(recomendacaoOtimizacao ? [recomendacaoOtimizacao] : [])].map(
+              (insight) => (
+                <li key={insight} className="flex items-start gap-2 text-sm text-slate-200">
+                  <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                  <span>{insight}</span>
+                </li>
+              ),
+            )}
+          </ul>
+        </div>
+      )}
+
+      <div className="mt-8 grid grid-cols-1 items-start gap-8 md:grid-cols-2 lg:grid-cols-3">
         {criativosExibidos.map((item) => (
           <div
             key={item.id}
             className="flex flex-col justify-between overflow-hidden rounded-3xl border border-[#18375E] bg-[#08172E] shadow-xl transition-all duration-300 hover:border-[#254F85] hover:shadow-2xl"
           >
+            {item.previaSvg && (
+              <div className="flex items-center justify-end border-b border-[#18375E] bg-[#0B1E38] px-4 py-2">
+                <button
+                  type="button"
+                  onClick={() => alternarModoVisual(item.id)}
+                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-300 hover:bg-[#18375E] hover:text-white transition-colors"
+                >
+                  {modosLayout[item.id] ? (
+                    <>
+                      <IconeImagem className="h-3.5 w-3.5" /> Ver prévia da arte
+                    </>
+                  ) : (
+                    <>
+                      <LayoutTemplate className="h-3.5 w-3.5" /> Ver layout
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+
+            {item.previaSvg && !modosLayout[item.id] ? (
+              <div className="border-b border-[#18375E] bg-[#061224]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={item.previaSvg}
+                  alt={`Prévia da arte: ${item.tituloPrincipal}`}
+                  className="h-auto w-full"
+                />
+              </div>
+            ) : (
             <div className="relative flex flex-col justify-between p-7 bg-gradient-to-b from-[#0B1E38] via-[#08172E] to-[#061224] border-b border-[#18375E] min-h-[420px]">
               <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(#1E3A60_1px,transparent_1px)] [background-size:16px_16px] opacity-40" />
 
@@ -273,6 +429,43 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
                 </span>
               </div>
             </div>
+            )}
+
+            {item.previsao && (
+              <div className="space-y-2 border-b border-[#18375E] bg-[#0B1E38] px-4 py-3">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="flex items-center gap-1.5 font-semibold text-slate-300">
+                    <ChartLine className="h-3.5 w-3.5" />
+                    Previsão: {item.previsao.conversoes_por_mil_impressoes.toFixed(2).replace(".", ",")} conv./mil impressões
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 font-bold ${
+                      item.previsao.classificacao === "acima_do_benchmark"
+                        ? "bg-emerald-500/15 text-emerald-400"
+                        : item.previsao.classificacao === "abaixo_do_benchmark"
+                          ? "bg-amber-500/15 text-amber-400"
+                          : "bg-white/10 text-slate-200"
+                    }`}
+                  >
+                    {item.previsao.indice_desempenho.toFixed(1).replace(".", ",")}x benchmark
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  {item.previsao.fonte === "aprendizado_historico"
+                    ? `Aprendido com ${item.previsao.publicacoes_analisadas} publicação(ões) • confiança ${item.previsao.nivel_confianca}`
+                    : "Baseado em benchmark de mercado • refinado a cada publicação"}
+                </p>
+                {item.ajuste && (
+                  <p className="flex items-start gap-1.5 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1.5 text-xs text-violet-300">
+                    <WandSparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Ajustado pelo aprendizado: &quot;{item.ajuste.destaque_original}&quot; → &quot;
+                      {item.ajuste.destaque_aplicado}&quot; (+{Math.round(item.ajuste.ganho_estimado_conversao * 100)}% conversão)
+                    </span>
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="flex items-center justify-between bg-[#0B1E38] p-4 text-sm">
               <button
