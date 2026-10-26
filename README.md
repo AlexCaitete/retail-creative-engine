@@ -22,31 +22,63 @@ O **Retail Creative Engine** é um ecossistema inteligente de criação, automa�
 
 ---
 
-## 3. Arquitetura do Sistema e Descrição dos Agentes
+## 3. 🏗️ Arquitetura do Sistema e Agentes
 
-A arquitetura do back-end é baseada em **Multi-Agent Systems (MAS)**, onde agentes especializados operam de forma modular sob a coordenação de um orquestrador central.
+```mermaid
+graph TD
+    Client[Cliente / Front-end Next.js] -->|HTTP POST / WebSocket| Controller[FastAPI Controller / main.py]
+    Controller --> Orchestrator[Agente Orquestrador]
+    
+    subgraph Ecossistema de Agentes
+        Orchestrator --> Copy[Agente Copywriting]
+        Orchestrator --> Design[Agente Design]
+        Orchestrator --> Compliance[Agente Compliance]
+    end
 
-### Descrição e Funcionamento de Cada Agente:
+    Copy --> Audit[Auditoria de Conteúdo]
+    Design --> Audit
+    Compliance --> Audit
+    
+    Audit --> Response[Resposta Consolidada / API]
+    Controller -.->|Tempo Real| Chat[Servico Chat Assistente]
+```
 
-1. **Agente Orquestrador (`AgenteOrquestrador`)**
-   * **Finalidade:** Cérebro central e coordenador dos fluxos de trabalho.
-   * **Funcionamento:** Gerencia o ciclo de vida do briefing, armazena o contexto estratégico da sessão e aciona sequencialmente a cadeia de agentes especializados para cada canal e formato de mídia selecionado.
+---
 
-2. **Agente de Copywriting (`AgenteCopywriting`)**
-   * **Finalidade:** Especialista em redação publicitária e formatação comercial.
-   * **Funcionamento:** Analisa o objetivo da campanha e gera títulos de alto impacto (`titulo_principal`), textos de apoio (`texto_apoio`), chamadas de ação (`chamada_acao` / CTAs adaptadas para Feed, Stories ou WhatsApp) e destaques promocionais.
+## 🤖 Entidades e Agentes Especializados
 
-3. **Agente de Design (`AgenteDesign`)**
-   * **Finalidade:** Especialista em direção de arte e especificações visuais.
-   * **Funcionamento:** Determina a proporção visual correta (ex: Feed 1:1, Stories 9:16), paletas de cores corporativas e de contraste (WCAG), resoluções recomendadas em pixels e elementos obrigatórios (como selos do clube de vantagens).
+### 1. `AgenteOrquestrador`
+* **Finalidade:** Cérebro central e coordenador dos fluxos de trabalho.
+* **Atividades:** Gerencia o ciclo de vida do briefing, armazena o contexto estratégico da sessão e dispara os agentes especializados em sequência.
 
-4. **Agente de Compliance / Guardião de Marca (`AgenteCompliance`)**
-   * **Finalidade:** Auditor rigoroso de conformidade regulatória e sanitária.
-   * **Funcionamento:** Analisa o conteúdo unificado gerado, bloqueando ativamente termos vetados pela Anvisa (como "cura", "milagroso", "infalível") e garantindo a transparência de preços, emitindo o status regulamentar e avisos legais obrigatórios.
+### 2. `AgenteCopywriting`
+* **Finalidade:** Redação publicitária e estruturação de chamadas comerciais.
+* **Atividades:** Gera títulos de alto impacto (`titulo_principal`), textos de apoio e chamadas para ação (CTAs) customizadas para cada canal.
 
-5. **Servidor de Chat / Assistente Executivo (`ServicoChatAssistente`)**
-   * **Finalidade:** A interface humanizada de suporte à tomada de decisão via chat em tempo real utilizando WebSockets.
-   * **Funcionamento:** Mantém uma conexão bidirecional assíncrona (`/api/v1/stream/assistente-executivo`) que lê o contexto da campanha atual em memória, respondendo instantaneamente a dúvidas operacionais, sugerindo variações de texto sob demanda e permitindo interações contínuas sem recarregar a página.
+### 3. `AgenteDesign`
+* **Finalidade:** Direção de arte e especificações visuais.
+* **Atividades:** Define formatos (Feed 1:1, Stories 9:16), paletas de cores e elementos obrigatórios de layout.
+
+### 4. `AgenteCompliance`
+* **Finalidade:** Auditoria de conformidade sanitária e regulatória.
+* **Atividades:** Barre ativamente termos vetados pela Anvisa (como "cura" ou "milagroso") e valida a transparência de preços.
+
+### 5. `ServicoChatAssistente`
+* **Finalidade:** Interface conversacional em tempo real.
+* **Atividades:** Gerencia o canal WebSocket (`/api/v1/stream/assistente-executivo`) para interagir com a equipe e sugerir melhorias baseadas no contexto.
+
+---
+
+## ⚙️ Fluxo de Requisições (Controller, Service e Memória)
+
+```mermaid
+graph LR
+    User[Cliente / Briefing] -->|Requisição| FastAPI[Controller FastAPI]
+    FastAPI --> Service[Agente Orquestrador / Service]
+    Service --> Models[Modelos Pydantic]
+    Service --> Memory[(Memória Volátil da Sessão)]
+    Service --> Response[Resposta HTTP / WS]
+```
 
 ---
 
@@ -148,38 +180,3 @@ npm run dev
 
 ---
 
-## 9. Diagrama de Classes UML (Representação Textual)
-
-```text
-+---------------------------------------------------------------+
-|                      FastAPI Application                      |
-|                         (main.py)                             |
-+---------------------------------------------------------------+
-       |                                   |
-       | HTTP POST / WS                    | Instancia & Coordena
-       v                                   v
-+-----------------------+       +-------------------------------+
-|   RequisicaoBriefing  |       |      AgenteOrquestrador       |
-|    (Pydantic Model)   |------>|      (orquestrador.py)        |
-+-----------------------+       +-------------------------------+
-                                       |              |
-                    +------------------+              +------------------+
-                    | Aciona                                          | Aciona
-                    v                                                 v
-         +---------------------+                           +---------------------+
-         |  AgenteCopywriting  |                           |    AgenteDesign     |
-         +---------------------+                           +---------------------+
-                    |                                                 |
-                    +------------------+------------------------------+
-                                       |
-                                       | Envia conteúdo para auditoria
-                                       v
-                           +---------------------+
-                           |  AgenteCompliance   |
-                           +---------------------+
-                                       ^
-                                       | Consulta contexto via WebSocket / HTTP
-                           +---------------------+
-                           |ServicoChatAssistente|
-                           +---------------------+
-```
