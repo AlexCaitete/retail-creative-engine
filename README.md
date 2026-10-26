@@ -12,13 +12,13 @@ O **Retail Creative Engine** é um ecossistema inteligente de criação, automa�
 * **Back-end:** Python, FastAPI (Framework assíncrono de alta performance), Uvicorn (Servidor ASGI), Pydantic v2 (Validação de dados e tipagem estrita).
 * **Comunicação em Tempo Real:** WebSockets (`/api/v1/stream/assistente-executivo`) para interação bidirecional com o assistente inteligente.
 * **Controle de Versão & Qualidade:** Git, GitHub (branch `feature/agente-orquestrador-backend`), Linter (ESLint).
+* **Docker & DevOps:** Dockerfile do back-end (Python/FastAPI), Dockerfile multi-stage do front-end (Next.js standalone) e `docker-compose.yml` que sobe tudo com um único comando, com *health check*.
 
 ### Tecnologias e Módulos Futuros (Próximas Fases)
 * **Banco de Dados Relacional:** SQLite / PostgreSQL para persistência de campanhas e histórico de auditorias.
 * **Banco de Dados Vetorial:** ChromaDB ou Qdrant para busca semântica de regulamentações da Anvisa.
 * **IA Generativa de Imagens:** Integração com APIs de difusão para renderização gráfica automatizada (DALL-E, Stable Diffusion ou Imagen).
 * **Protocolo MCP (*Model Context Protocol*):** Padronização oficial da comunicação e descoberta de ferramentas entre os agentes.
-* **Docker & DevOps:** Containerização via Dockerfile e orquestração por `docker-compose.yml`.
 
 ---
 
@@ -116,6 +116,10 @@ Embora o projeto utilize uma arquitetura enxuta baseada em microsserviços FastA
 * **Descrição:** Verifica se o servidor FastAPI está operacional.
 * **Resposta de Sucesso (200 OK):** JSON com o status do sistema.
 
+### 1.1. Health Check
+* **URL:** `GET /health`
+* **Descrição:** Retorna `{"status": "ok"}`. Usado pelo front-end para indicar a conexão com o servidor e pelo Docker para verificar a saúde do container.
+
 ### 2. Status do Orquestrador
 * **URL:** `GET /status-orquestrador`
 * **Descrição:** Retorna o estado operacional e se há contexto de campanha carregado na sessão.
@@ -148,35 +152,147 @@ Embora o projeto utilize uma arquitetura enxuta baseada em microsserviços FastA
 
 ---
 
-## 8. Como Executar o Projeto Localmente
+## 8. Como Executar o Projeto
 
-### Pré-requisitos
-* Python 3.10 ou superior instalado.
-* Node.js (para o front-end Next.js).
+O projeto tem duas partes que precisam estar rodando ao mesmo tempo:
 
-### Passo 1: Executando o Back-end (FastAPI)
-Abra um terminal PowerShell na raiz do projeto e execute os comandos abaixo para configurar o ambiente virtual, instalar as dependências e iniciar o servidor Uvicorn:
+| Serviço | Tecnologia | Endereço |
+|---|---|---|
+| **Back-end** (API + WebSocket da assistente) | Python / FastAPI | `http://localhost:8000` |
+| **Front-end** (Estúdio de Criação) | Next.js | `http://localhost:3000` |
+
+Existem duas formas de executar:
+
+* **Opção A – Docker (recomendada para avaliar ou demonstrar):** sobe tudo com um único comando, sem precisar instalar Python nem Node.js.
+* **Opção B – Execução local (recomendada para desenvolver):** cada parte roda em um terminal, com recarregamento automático a cada alteração no código.
+
+---
+
+### Opção A: Executando com Docker
+
+#### Pré-requisitos
+* [Docker Desktop](https://www.docker.com/products/docker-desktop/) instalado.
+* O Docker Desktop precisa estar **aberto e em execução**. O ícone da baleia na bandeja do sistema deve indicar *"Engine running"*.
+
+Para conferir se o Docker está funcionando, rode:
+
+```powershell
+docker --version
+docker compose version
+```
+
+#### Passo 1: Abrir um terminal na raiz do projeto
+A raiz é a pasta `retail-creative-engine`, onde fica o arquivo `docker-compose.yml`.
+
+#### Passo 2: (Opcional) Criar o arquivo de variáveis de ambiente
+O projeto funciona sem esse arquivo. Crie-o somente se precisar configurar chaves de API:
+
+```powershell
+copy backend\.env.example backend\.env
+```
+
+Depois, edite `backend\.env` e preencha os valores necessários.
+
+#### Passo 3: Construir as imagens e subir os containers
+
+```powershell
+docker compose up --build
+```
+
+O que esse comando faz:
+1. Constrói a imagem do **back-end** (`backend/Dockerfile`): instala as dependências Python e prepara o servidor Uvicorn.
+2. Constrói a imagem do **front-end** (`frontend/Dockerfile`): instala as dependências, gera o build de produção do Next.js (`next build`) e monta uma imagem final enxuta.
+3. Sobe o back-end e aguarda o *health check* (`GET /health`) confirmar que a API está saudável.
+4. Só então sobe o front-end.
+
+> ⏳ **O primeiro build pode levar vários minutos**, principalmente por causa da instalação das bibliotecas Python. Nas próximas execuções o Docker reaproveita o cache e o processo fica bem mais rápido.
+
+A aplicação está pronta quando aparecer no terminal algo parecido com:
+
+```
+retail_creative_engine_backend   | INFO:     Uvicorn running on http://0.0.0.0:8000
+retail_creative_engine_frontend  | ✓ Ready in ...
+```
+
+#### Passo 4: Acessar a aplicação
+* **Estúdio de Criação:** http://localhost:3000
+* **Sala da Assistente:** http://localhost:3000/assistente
+* **Documentação da API (Swagger):** http://localhost:8000/docs
+
+#### Comandos úteis
+
+| Ação | Comando |
+|---|---|
+| Subir em segundo plano, liberando o terminal | `docker compose up --build -d` |
+| Ver os containers e o status de saúde | `docker compose ps` |
+| Acompanhar os logs | `docker compose logs -f` |
+| Ver os logs de um serviço só | `docker compose logs -f backend` |
+| Parar e remover os containers | `docker compose down` |
+| Reconstruir depois de alterar o código | `docker compose up --build` |
+
+> ℹ️ No Docker, a aplicação roda em **modo de produção** e não tem recarregamento automático. Depois de alterar o código, rode `docker compose up --build` de novo. Para desenvolver com *hot reload*, use a Opção B.
+
+#### Problemas comuns
+* **`error during connect` / `cannot find the file specified`:** o Docker Desktop não está aberto. Inicie-o e aguarde até ele indicar *"Engine running"*.
+* **`port is already allocated`:** a porta 3000 ou 8000 já está em uso, por exemplo pela execução local da Opção B. Encerre o outro processo ou rode `docker compose down`.
+* **Front-end mostra o servidor como desconectado:** confira se o back-end está saudável com `docker compose ps`. A coluna `STATUS` deve mostrar `healthy`.
+
+---
+
+### Opção B: Executando Localmente (sem Docker)
+
+#### Pré-requisitos
+* **Python 3.11** ou superior. Confira com `python --version`.
+* **Node.js 20** ou superior. Confira com `node --version`.
+
+#### Passo 1: Executando o Back-end (FastAPI)
+Abra um terminal PowerShell na raiz do projeto e execute:
 
 ```powershell
 cd backend
+
+# 1. Cria o ambiente virtual (apenas na primeira vez)
 python -m venv venv
-.\venv\Scripts\pip.exe install fastapi "uvicorn[standard]" pydantic websockets
-.\venv\Scripts\uvicorn.exe app.main:aplicativo --host 0.0.0.0 --port 8000 --reload --reload-dir app
+
+# 2. Ativa o ambiente virtual
+.\venv\Scripts\Activate.ps1
+
+# 3. Instala as dependências (apenas na primeira vez)
+pip install -r requirements.txt
+
+# 4. (Opcional) Cria o arquivo de variáveis de ambiente
+copy .env.example .env
+
+# 5. Inicia o servidor com recarregamento automático
+uvicorn app.main:aplicativo --host 0.0.0.0 --port 8000 --reload --reload-dir app
 ```
 
-* *Acesse a documentação interativa (Swagger) em:* `http://localhost:8000/docs`
+> 💡 Se o PowerShell bloquear a ativação do ambiente virtual com um erro de *execution policy*, rode uma única vez:
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 
-### Passo 2: Executando o Front-end (Next.js)
-Abra uma segunda aba do terminal PowerShell na raiz do projeto e execute:
+* *Verifique se a API está no ar:* http://localhost:8000/health. A resposta deve ser `{"status":"ok"}`.
+* *Acesse a documentação interativa (Swagger):* http://localhost:8000/docs
+
+Deixe esse terminal aberto. Se ele for fechado, o servidor para.
+
+#### Passo 2: Executando o Front-end (Next.js)
+Abra um **segundo terminal** PowerShell na raiz do projeto e execute:
 
 ```powershell
 cd frontend
+
+# 1. Instala as dependências (apenas na primeira vez)
 npm install
+
+# 2. Inicia o servidor de desenvolvimento
 npm run dev
 ```
 
-* *Acesse o Estúdio de Criação em:* `http://localhost:3000`
-* *Acesse a Sala da Assistente em:* `http://localhost:3000/assistente`
+* *Acesse o Estúdio de Criação em:* http://localhost:3000
+* *Acesse a Sala da Assistente em:* http://localhost:3000/assistente
+
+#### Encerrando
+Em cada um dos terminais, pressione `Ctrl + C`. Para sair do ambiente virtual Python, digite `deactivate`.
 
 ---
 
