@@ -31,7 +31,8 @@ TEMAS_VISUAIS_CATEGORIA = {
 
 class AgenteSinteseVisual:
     def __init__(self):
-        self.modelo_imagem = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-1")
+        # Altere aqui de "gpt-image-1" para "dall-e-3":
+        self.modelo_imagem = os.getenv("OPENAI_IMAGE_MODEL", "dall-e-3")
         self.prompt_negativo = (
             "texto, letras, logotipos de terceiros, marcas d'água, embalagens de medicamentos tarjados, "
             "seringas, sangue, ambientes hospitalares, promessas de cura, pessoas doentes em sofrimento"

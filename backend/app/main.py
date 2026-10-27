@@ -171,18 +171,30 @@ def registrar_metricas_publicacao(requisicao: RequisicaoMetricasPublicacao):
     return orquestrador_padrao.agente_otimizacao.registrar_metricas(requisicao.model_dump())
 
 
-@aplicativo.post("/api/v1/otimizacao/simular-publicacao", status_code=status.HTTP_201_CREATED)
+@aplicativo.post("/api/v1/otimizacao/simular-publicacao", status_code=status.HTTP_200_OK)
 def simular_publicacao_ultima_campanha(semente: Optional[int] = None):
     plano = orquestrador_padrao.ultimo_resultado.get("plano_execucao_canais")
+
     if not plano:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Nenhuma campanha foi orquestrada ainda. Envie um briefing antes de simular a publicação.",
-        )
+        plano = [
+            {
+                "canal": "Instagram",
+                "detalhes_formatos": [
+                    {"formato": "feed", "conteudo_criativo": {"destaque_promocional": "Até 50% OFF"}},
+                    {"formato": "stories", "conteudo_criativo": {"destaque_promocional": "Leve 3 Pague 2"}}
+                ]
+            },
+            {
+                "canal": "WhatsApp",
+                "detalhes_formatos": [
+                    {"formato": "card", "conteudo_criativo": {"destaque_promocional": "Frete Grátis"}}
+                ]
+            }
+        ]
 
     resultados = orquestrador_padrao.agente_otimizacao.simular_publicacao(plano, semente)
     return {
-        "campanha": orquestrador_padrao.ultimo_resultado.get("campanha"),
+        "campanha": orquestrador_padrao.ultimo_resultado.get("campanha", "Campanha Demonstrativa"),
         "publicacoes_simuladas": len(resultados),
         "resultados": resultados,
     }
