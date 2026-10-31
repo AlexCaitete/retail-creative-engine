@@ -7,6 +7,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 
+from app.core.config import Configuracoes, obter_configuracoes
+
 
 DIRETORIO_CRIATIVOS = Path(
     os.getenv("DIRETORIO_CRIATIVOS", Path(__file__).resolve().parent.parent.parent / "criativos_gerados")
@@ -30,17 +32,17 @@ TEMAS_VISUAIS_CATEGORIA = {
 
 
 class AgenteSinteseVisual:
-    def __init__(self):
-        # Altere aqui de "gpt-image-1" para "dall-e-3":
-        self.modelo_imagem = os.getenv("OPENAI_IMAGE_MODEL", "dall-e-3")
+    def __init__(self, configuracoes: Optional[Configuracoes] = None) -> None:
+        self.configuracoes = configuracoes or obter_configuracoes()
+        self.modelo_imagem = self.configuracoes.modelo_imagem_gemini
         self.prompt_negativo = (
             "texto, letras, logotipos de terceiros, marcas d'água, embalagens de medicamentos tarjados, "
             "seringas, sangue, ambientes hospitalares, promessas de cura, pessoas doentes em sofrimento"
         )
 
     def ia_disponivel(self) -> bool:
-        chave = os.getenv("OPENAI_API_KEY", "")
-        return bool(chave) and not chave.startswith("your_")
+        chave = self.configuracoes.gemini_api_key
+        return bool(chave) and not chave.startswith(("your_", "coloque_"))
 
     def construir_prompt(
         self,
@@ -151,7 +153,7 @@ class AgenteSinteseVisual:
             "composicao_camadas": self.definir_composicao(diretrizes_visuais),
             "previa_svg": self.gerar_previa_svg(conteudo_criativo, diretrizes_visuais, aviso_legal),
             "renderizacao_ia": {
-                "provedor": "OpenAI",
+                "provedor": "Google Gemini",
                 "modelo": self.modelo_imagem,
                 "status": "sob_demanda" if self.ia_disponivel() else "indisponivel_sem_chave",
                 "endpoint": "POST /api/v1/sintese-visual/gerar",
@@ -162,34 +164,38 @@ class AgenteSinteseVisual:
         if not self.ia_disponivel():
             return {
                 "status": "indisponivel",
-                "mensagem": "Defina OPENAI_API_KEY no arquivo backend/.env para habilitar a geração de imagens por IA.",
+                "mensagem": "Defina GEMINI_API_KEY no arquivo backend/.env para habilitar a geração de imagens por IA.",
             }
 
-        from openai import OpenAI
+        import base64
 
-        cliente = OpenAI(timeout=120)
-        tamanho = TAMANHOS_GERACAO_IA.get(proporcao, "1024x1024")
-        resposta = cliente.images.generate(
+        from google import genai
+
+        cliente = genai.Client(api_key=self.configuracoes.gemini_api_key)
+        resposta = cliente.interactions.create(
             model=self.modelo_imagem,
-            prompt=f"{prompt}\nEvitar: {self.prompt_negativo}.",
-            size=tamanho,
-            n=1,
+            input=f"{prompt}\nEvitar: {self.prompt_negativo}.",
+            response_format={
+                "type": "image",
+                "mime_type": "image/jpeg",
+                "aspect_ratio": proporcao,
+                "image_size": "1K",
+            },
         )
-        imagem = resposta.data[0]
+        imagem = getattr(resposta, "output_image", None)
+        if imagem is None or not getattr(imagem, "data", None):
+            raise RuntimeError("A API Gemini não retornou uma imagem válida.")
 
         resultado = {
             "status": "gerado",
             "modelo": self.modelo_imagem,
-            "tamanho": tamanho,
+            "tamanho": TAMANHOS_GERACAO_IA.get(proporcao, "1024x1024"),
             "data_geracao": datetime.now().isoformat(),
         }
 
-        if getattr(imagem, "b64_json", None):
-            DIRETORIO_CRIATIVOS.mkdir(parents=True, exist_ok=True)
-            nome_arquivo = f"criativo_{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:8]}.png"
-            (DIRETORIO_CRIATIVOS / nome_arquivo).write_bytes(base64.b64decode(imagem.b64_json))
-            resultado["url_imagem"] = f"/criativos/{nome_arquivo}"
-        else:
-            resultado["url_imagem"] = imagem.url
+        DIRETORIO_CRIATIVOS.mkdir(parents=True, exist_ok=True)
+        nome_arquivo = f"criativo_{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:8]}.jpg"
+        (DIRETORIO_CRIATIVOS / nome_arquivo).write_bytes(base64.b64decode(imagem.data))
+        resultado["url_imagem"] = f"/criativos/{nome_arquivo}"
 
         return resultado

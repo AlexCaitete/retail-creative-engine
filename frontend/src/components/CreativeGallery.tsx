@@ -1,24 +1,25 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
 import {
-  Download,
-  CheckCircle,
-  Sparkles,
-  Share2,
-  ThumbsUp,
-  ShieldCheck,
-  Layers,
+  AlertTriangle,
   Brain,
-  Users,
-  TrendingUp,
   CalendarDays,
-  Lightbulb,
-  Image as IconeImagem,
-  LayoutTemplate,
   ChartLine,
+  CheckCircle,
+  Download,
+  Image as IconeImagem,
+  Layers,
+  LayoutTemplate,
+  Lightbulb,
+  Share2,
+  ShieldCheck,
+  Sparkles,
+  ThumbsUp,
+  TrendingUp,
+  Users,
   WandSparkles,
 } from "lucide-react";
+import React, { useMemo, useState } from "react";
 import { DadosBriefing } from "./BriefingForm";
 
 export interface ItemCriativo {
@@ -40,7 +41,10 @@ export interface ItemCriativo {
 export interface PrevisaoDesempenho {
   conversoes_por_mil_impressoes: number;
   indice_desempenho: number;
-  classificacao: "acima_do_benchmark" | "dentro_do_benchmark" | "abaixo_do_benchmark";
+  classificacao:
+    | "acima_do_benchmark"
+    | "dentro_do_benchmark"
+    | "abaixo_do_benchmark";
   nivel_confianca: "baixa" | "media" | "alta";
   fonte: "benchmark_mercado" | "aprendizado_historico";
   publicacoes_analisadas: number;
@@ -121,6 +125,14 @@ export interface ResultadoOrquestracao {
   plano_execucao_canais: CanalOrquestrado[];
   recomendacoes_otimizacao?: string[];
   agentes_participantes: string[];
+  tentativas_correcao: number;
+  historico_erros_compliance: {
+    tentativa: number;
+    violacoes: string[];
+    instrucao_gerada: string;
+    canal?: string;
+    formato?: string;
+  }[];
   data_conclusao: string;
 }
 
@@ -134,12 +146,19 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
   briefing,
   resultadoOrquestracao,
 }) => {
-  const [identificadorBaixando, definirIdentificadorBaixando] = useState<string | null>(null);
-  const [aprovacoesCustomizadas, definirAprovacoesCustomizadas] = useState<Record<string, boolean>>({});
-  const [modosLayout, definirModosLayout] = useState<Record<string, boolean>>({});
+  const [identificadorBaixando, definirIdentificadorBaixando] = useState<
+    string | null
+  >(null);
+  const [aprovacoesCustomizadas, definirAprovacoesCustomizadas] = useState<
+    Record<string, boolean>
+  >({});
+  const [modosLayout, definirModosLayout] = useState<Record<string, boolean>>(
+    {},
+  );
 
   const analise = resultadoOrquestracao?.analise_comportamental;
-  const recomendacaoOtimizacao = resultadoOrquestracao?.recomendacoes_otimizacao?.[0];
+  const recomendacaoOtimizacao =
+    resultadoOrquestracao?.recomendacoes_otimizacao?.[0];
 
   const alternarModoVisual = (id: string) => {
     definirModosLayout((anterior) => ({ ...anterior, [id]: !anterior[id] }));
@@ -149,36 +168,39 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
     if (resultadoOrquestracao && resultadoOrquestracao.plano_execucao_canais) {
       const novosCriativos: ItemCriativo[] = [];
 
-      resultadoOrquestracao.plano_execucao_canais.forEach((canal, indiceCanal) => {
-        canal.detalhes_formatos?.forEach((detalhe, indiceFormato) => {
-          novosCriativos.push({
-            id: `criativo-${indiceCanal}-${indiceFormato}`,
-            formato: detalhe.formato,
-            canal: canal.canal,
-            tituloPrincipal:
-              detalhe.conteudo_criativo?.titulo_principal ||
-              briefing?.nomeCampanha ||
-              "Título da Campanha",
-            textoApoio:
-              detalhe.conteudo_criativo?.texto_apoio ||
-              briefing?.mensagemGeral ||
-              "Mensagem de suporte da campanha.",
-            descontoDestaque:
-              detalhe.conteudo_criativo?.destaque_promocional || "Oferta Especial",
-            chamadaAcao:
-              detalhe.conteudo_criativo?.chamada_acao || "Aproveite Agora",
-            pontuacaoConformidade:
-              detalhe.auditoria_compliance?.pontuacao_conformidade ?? 99,
-            aprovado: Boolean(detalhe.auditoria_compliance?.aprovado ?? true),
-            proporcaoTela:
-              detalhe.diretrizes_visuais?.especificacao_tecnica?.classe_proporcao ||
-              "aspect-square",
-            previaSvg: detalhe.sintese_visual?.previa_svg,
-            previsao: detalhe.previsao_desempenho,
-            ajuste: detalhe.ajuste_aprendizado,
+      resultadoOrquestracao.plano_execucao_canais.forEach(
+        (canal, indiceCanal) => {
+          canal.detalhes_formatos?.forEach((detalhe, indiceFormato) => {
+            novosCriativos.push({
+              id: `criativo-${indiceCanal}-${indiceFormato}`,
+              formato: detalhe.formato,
+              canal: canal.canal,
+              tituloPrincipal:
+                detalhe.conteudo_criativo?.titulo_principal ||
+                briefing?.nomeCampanha ||
+                "Título da Campanha",
+              textoApoio:
+                detalhe.conteudo_criativo?.texto_apoio ||
+                briefing?.mensagemGeral ||
+                "Mensagem de suporte da campanha.",
+              descontoDestaque:
+                detalhe.conteudo_criativo?.destaque_promocional ||
+                "Oferta Especial",
+              chamadaAcao:
+                detalhe.conteudo_criativo?.chamada_acao || "Aproveite Agora",
+              pontuacaoConformidade:
+                detalhe.auditoria_compliance?.pontuacao_conformidade ?? 99,
+              aprovado: Boolean(detalhe.auditoria_compliance?.aprovado ?? true),
+              proporcaoTela:
+                detalhe.diretrizes_visuais?.especificacao_tecnica
+                  ?.classe_proporcao || "aspect-square",
+              previaSvg: detalhe.sintese_visual?.previa_svg,
+              previsao: detalhe.previsao_desempenho,
+              ajuste: detalhe.ajuste_aprendizado,
+            });
           });
-        });
-      });
+        },
+      );
 
       return novosCriativos;
     }
@@ -188,7 +210,8 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
         id: "criativo-1",
         formato: "Story (9:16)",
         canal: "Instagram / WhatsApp Status",
-        tituloPrincipal: briefing?.nomeCampanha || "Festival de Beleza & Bem-Estar",
+        tituloPrincipal:
+          briefing?.nomeCampanha || "Festival de Beleza & Bem-Estar",
         textoApoio:
           briefing?.mensagemGeral ||
           "Cuidar de você é a nossa prioridade. Renove sua rotina de cuidados com produtos selecionados.",
@@ -203,7 +226,8 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
         formato: "Feed (1:1)",
         canal: "Instagram / Facebook",
         tituloPrincipal: "Sua Saúde & Bem-Estar em 1º Lugar",
-        textoApoio: "Descontos exclusivos nas lojas da rede e no aplicativo oficial para toda a sua família.",
+        textoApoio:
+          "Descontos exclusivos nas lojas da rede e no aplicativo oficial para toda a sua família.",
         descontoDestaque: "Leve 3 Pague 2",
         chamadaAcao: "Comprar nas Lojas ou App",
         pontuacaoConformidade: 98,
@@ -215,7 +239,8 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
         formato: "Card Mensagem Direta",
         canal: "WhatsApp Empresas",
         tituloPrincipal: "Oferta Exclusiva no Clube de Benefícios",
-        textoApoio: "Peça agora pelo WhatsApp e receba em até 2 horas na sua casa com entrega rápida e segura.",
+        textoApoio:
+          "Peça agora pelo WhatsApp e receba em até 2 horas na sua casa com entrega rápida e segura.",
         descontoDestaque: "Frete Grátis na 1ª Compra",
         chamadaAcao: "Pedir pelo WhatsApp",
         pontuacaoConformidade: 100,
@@ -240,7 +265,7 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
       const valorAtual =
         anterior[id] !== undefined
           ? anterior[id]
-          : criativosBase.find((c) => c.id === id)?.aprovado ?? false;
+          : (criativosBase.find((c) => c.id === id)?.aprovado ?? false);
       return {
         ...anterior,
         [id]: !valorAtual,
@@ -252,7 +277,9 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
     definirIdentificadorBaixando(id);
     setTimeout(() => {
       definirIdentificadorBaixando(null);
-      alert("Criativo exportado com sucesso em alta definição (PNG 300 DPI) com conformidade validada!");
+      alert(
+        "Criativo exportado com sucesso em alta definição (PNG 300 DPI) com conformidade validada!",
+      );
     }, 700);
   };
 
@@ -269,7 +296,8 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
             </h2>
           </div>
           <p className="mt-1.5 text-base text-slate-300">
-            Peças diagramadas pelos agentes especializados e validadas pela auditoria regulatória
+            Peças diagramadas pelos agentes especializados e validadas pela
+            auditoria regulatória
           </p>
         </div>
 
@@ -285,7 +313,9 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
         <div className="mt-8 rounded-2xl border border-[#18375E] bg-[#08172E] p-6">
           <div className="flex items-center gap-2.5">
             <Brain className="h-5 w-5 text-[#E83D48]" />
-            <h3 className="text-lg font-bold text-white">Inteligência de Cliente & Aprendizado</h3>
+            <h3 className="text-lg font-bold text-white">
+              Inteligência de Cliente & Aprendizado
+            </h3>
           </div>
 
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -293,22 +323,30 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
               <span className="flex items-center gap-1.5 text-xs font-bold uppercase text-slate-400">
                 <Users className="h-3.5 w-3.5" /> Segmento identificado
               </span>
-              <p className="mt-1.5 text-base font-bold text-white">{analise.segmento_identificado.nome}</p>
+              <p className="mt-1.5 text-base font-bold text-white">
+                {analise.segmento_identificado.nome}
+              </p>
               <p className="mt-0.5 text-xs text-slate-300">
-                Ticket médio R$ {analise.segmento_identificado.ticket_medio.toFixed(2).replace(".", ",")} • pico{" "}
-                {analise.horarios_pico_publicacao.join(" e ")}
+                Ticket médio R${" "}
+                {analise.segmento_identificado.ticket_medio
+                  .toFixed(2)
+                  .replace(".", ",")}{" "}
+                • pico {analise.horarios_pico_publicacao.join(" e ")}
               </p>
             </div>
 
             <div className="rounded-xl border border-[#18375E] bg-[#0D213A] p-4">
               <span className="flex items-center gap-1.5 text-xs font-bold uppercase text-slate-400">
-                <TrendingUp className="h-3.5 w-3.5" /> Em alta em {analise.mes_referencia}
+                <TrendingUp className="h-3.5 w-3.5" /> Em alta em{" "}
+                {analise.mes_referencia}
               </span>
               <p className="mt-1.5 text-base font-bold text-white">
                 {analise.categorias_prioritarias[0]?.categoria}
               </p>
               <p className="mt-0.5 text-xs text-slate-300">
-                Índice sazonal {analise.categorias_prioritarias[0]?.indice_sazonal.toFixed(2)} • tendência{" "}
+                Índice sazonal{" "}
+                {analise.categorias_prioritarias[0]?.indice_sazonal.toFixed(2)}{" "}
+                • tendência{" "}
                 {analise.categorias_prioritarias[0]?.tendencia_proximo_mes}
               </p>
             </div>
@@ -318,7 +356,8 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
                 <CalendarDays className="h-3.5 w-3.5" /> Próxima data comercial
               </span>
               <p className="mt-1.5 text-base font-bold text-white">
-                {analise.datas_comerciais_proximas[0]?.nome ?? "Nenhuma nos próximos 60 dias"}
+                {analise.datas_comerciais_proximas[0]?.nome ??
+                  "Nenhuma nos próximos 60 dias"}
               </p>
               {analise.datas_comerciais_proximas[0] && (
                 <p className="mt-0.5 text-xs text-slate-300">
@@ -329,17 +368,56 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
           </div>
 
           <ul className="mt-5 space-y-2">
-            {[...analise.insights.slice(0, 2), ...(recomendacaoOtimizacao ? [recomendacaoOtimizacao] : [])].map(
-              (insight) => (
-                <li key={insight} className="flex items-start gap-2 text-sm text-slate-200">
-                  <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-                  <span>{insight}</span>
-                </li>
-              ),
-            )}
+            {[
+              ...analise.insights.slice(0, 2),
+              ...(recomendacaoOtimizacao ? [recomendacaoOtimizacao] : []),
+            ].map((insight) => (
+              <li
+                key={insight}
+                className="flex items-start gap-2 text-sm text-slate-200"
+              >
+                <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                <span>{insight}</span>
+              </li>
+            ))}
           </ul>
         </div>
       )}
+
+      {resultadoOrquestracao &&
+        resultadoOrquestracao.tentativas_correcao > 0 && (
+          <details className="mt-8 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-amber-100">
+            <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold">
+              <AlertTriangle className="h-4 w-4 text-amber-300" />
+              Autocorreção Anvisa aplicada (
+              {resultadoOrquestracao.tentativas_correcao} tentativa(s))
+            </summary>
+            <div className="mt-4 space-y-4 text-sm">
+              {resultadoOrquestracao.historico_erros_compliance.map(
+                (erro, indice) => (
+                  <div
+                    key={`${erro.tentativa}-${erro.canal ?? "canal"}-${indice}`}
+                    className="rounded-xl border border-amber-500/20 bg-[#08172E]/60 p-4"
+                  >
+                    <p className="font-semibold text-white">
+                      Tentativa {erro.tentativa}
+                      {erro.canal ? ` • ${erro.canal}` : ""}
+                      {erro.formato ? ` • ${erro.formato}` : ""}
+                    </p>
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-amber-100">
+                      {erro.violacoes.map((violacao) => (
+                        <li key={violacao}>{violacao}</li>
+                      ))}
+                    </ul>
+                    <p className="mt-3 text-xs text-amber-200/80">
+                      Instrução enviada ao copywriting: {erro.instrucao_gerada}
+                    </p>
+                  </div>
+                ),
+              )}
+            </div>
+          </details>
+        )}
 
       <div className="mt-8 grid grid-cols-1 items-start gap-8 md:grid-cols-2 lg:grid-cols-3">
         {criativosExibidos.map((item) => (
@@ -377,58 +455,58 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
                 />
               </div>
             ) : (
-            <div className="relative flex flex-col justify-between p-7 bg-gradient-to-b from-[#0B1E38] via-[#08172E] to-[#061224] border-b border-[#18375E] min-h-[420px]">
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(#1E3A60_1px,transparent_1px)] [background-size:16px_16px] opacity-40" />
+              <div className="relative flex flex-col justify-between p-7 bg-gradient-to-b from-[#0B1E38] via-[#08172E] to-[#061224] border-b border-[#18375E] min-h-[420px]">
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(#1E3A60_1px,transparent_1px)] [background-size:16px_16px] opacity-40" />
 
-              <div className="relative z-10 flex items-center justify-between">
-                <div className="flex items-center gap-2.5 rounded-xl bg-[#061226]/85 px-3 py-1.5 backdrop-blur-sm border border-white/10 shadow-xs">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-xs bg-[#C5111E]">
-                    <Layers className="h-3.5 w-3.5 text-white" />
+                <div className="relative z-10 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5 rounded-xl bg-[#061226]/85 px-3 py-1.5 backdrop-blur-sm border border-white/10 shadow-xs">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-xs bg-[#C5111E]">
+                      <Layers className="h-3.5 w-3.5 text-white" />
+                    </div>
+                    <span className="text-sm font-bold tracking-tight text-white uppercase">
+                      REDE DE VAREJO
+                    </span>
                   </div>
-                  <span className="text-sm font-bold tracking-tight text-white uppercase">
-                    REDE DE VAREJO
+
+                  <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shadow-xs">
+                    <ShieldCheck className="h-4 w-4" />
+                    {item.pontuacaoConformidade}% Compliance
                   </span>
                 </div>
 
-                <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shadow-xs">
-                  <ShieldCheck className="h-4 w-4" />
-                  {item.pontuacaoConformidade}% Compliance
-                </span>
-              </div>
+                <div className="relative z-10 my-auto py-6 text-center">
+                  <div className="inline-block rounded-full bg-[#C5111E] px-4 py-1.5 text-sm font-black tracking-wide text-white shadow-md shadow-[#C5111E]/30">
+                    {item.descontoDestaque}
+                  </div>
 
-              <div className="relative z-10 my-auto py-6 text-center">
-                <div className="inline-block rounded-full bg-[#C5111E] px-4 py-1.5 text-sm font-black tracking-wide text-white shadow-md shadow-[#C5111E]/30">
-                  {item.descontoDestaque}
-                </div>
+                  <h3 className="mt-4 text-xl font-extrabold tracking-tight text-white">
+                    {item.tituloPrincipal}
+                  </h3>
 
-                <h3 className="mt-4 text-xl font-extrabold tracking-tight text-white">
-                  {item.tituloPrincipal}
-                </h3>
-
-                <p className="mt-2.5 text-sm text-slate-200 font-normal leading-relaxed max-w-xs mx-auto">
-                  {item.textoApoio}
-                </p>
-
-                <div className="mt-5 rounded-2xl border border-white/10 bg-[#0D213A]/70 p-3 backdrop-blur-xs max-w-[230px] mx-auto text-center shadow-xs">
-                  <span className="text-xs uppercase font-bold text-[#E83D48]">
-                    Clube de Vantagens
-                  </span>
-                  <p className="text-sm font-bold text-white mt-0.5">
-                    Preço Especial no App & Loja
+                  <p className="mt-2.5 text-sm text-slate-200 font-normal leading-relaxed max-w-xs mx-auto">
+                    {item.textoApoio}
                   </p>
+
+                  <div className="mt-5 rounded-2xl border border-white/10 bg-[#0D213A]/70 p-3 backdrop-blur-xs max-w-[230px] mx-auto text-center shadow-xs">
+                    <span className="text-xs uppercase font-bold text-[#E83D48]">
+                      Clube de Vantagens
+                    </span>
+                    <p className="text-sm font-bold text-white mt-0.5">
+                      Preço Especial no App & Loja
+                    </p>
+                  </div>
+                </div>
+
+                <div className="relative z-10 flex items-center justify-between pt-3 border-t border-white/10">
+                  <span className="rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-slate-200">
+                    {item.formato}
+                  </span>
+
+                  <span className="rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-[#C5111E] shadow-sm">
+                    {item.chamadaAcao}
+                  </span>
                 </div>
               </div>
-
-              <div className="relative z-10 flex items-center justify-between pt-3 border-t border-white/10">
-                <span className="rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-slate-200">
-                  {item.formato}
-                </span>
-
-                <span className="rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-[#C5111E] shadow-sm">
-                  {item.chamadaAcao}
-                </span>
-              </div>
-            </div>
             )}
 
             {item.previsao && (
@@ -436,7 +514,11 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="flex items-center gap-1.5 font-semibold text-slate-300">
                     <ChartLine className="h-3.5 w-3.5" />
-                    Previsão: {item.previsao.conversoes_por_mil_impressoes.toFixed(2).replace(".", ",")} conv./mil impressões
+                    Previsão:{" "}
+                    {item.previsao.conversoes_por_mil_impressoes
+                      .toFixed(2)
+                      .replace(".", ",")}{" "}
+                    conv./mil impressões
                   </span>
                   <span
                     className={`shrink-0 rounded-full px-2 py-0.5 font-bold ${
@@ -447,7 +529,10 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
                           : "bg-white/10 text-slate-200"
                     }`}
                   >
-                    {item.previsao.indice_desempenho.toFixed(1).replace(".", ",")}x benchmark
+                    {item.previsao.indice_desempenho
+                      .toFixed(1)
+                      .replace(".", ",")}
+                    x benchmark
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-400">
@@ -459,8 +544,11 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
                   <p className="flex items-start gap-1.5 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1.5 text-xs text-violet-300">
                     <WandSparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <span>
-                      Ajustado pelo aprendizado: &quot;{item.ajuste.destaque_original}&quot; → &quot;
-                      {item.ajuste.destaque_aplicado}&quot; (+{Math.round(item.ajuste.ganho_estimado_conversao * 100)}% conversão)
+                      Ajustado pelo aprendizado: &quot;
+                      {item.ajuste.destaque_original}&quot; → &quot;
+                      {item.ajuste.destaque_aplicado}&quot; (+
+                      {Math.round(item.ajuste.ganho_estimado_conversao * 100)}%
+                      conversão)
                     </span>
                   </p>
                 )}
@@ -506,7 +594,11 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
                   className="flex items-center gap-2 rounded-xl bg-[#C5111E] px-4 py-2 font-bold text-white shadow-sm hover:bg-[#D90429] active:scale-95 transition-all duration-200"
                 >
                   <Download className="h-4 w-4" />
-                  <span>{identificadorBaixando === item.id ? "Baixando..." : "Download"}</span>
+                  <span>
+                    {identificadorBaixando === item.id
+                      ? "Baixando..."
+                      : "Download"}
+                  </span>
                 </button>
               </div>
             </div>

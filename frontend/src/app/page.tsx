@@ -1,19 +1,26 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-import { Cabecalho } from "@/components/Header";
-import { FormularioBriefing, DadosBriefing } from "@/components/BriefingForm";
+import { DadosBriefing, FormularioBriefing } from "@/components/BriefingForm";
+import {
+  GaleriaCriativos,
+  ResultadoOrquestracao,
+} from "@/components/CreativeGallery";
 import { StatusMotor } from "@/components/EngineStatus";
-import { GaleriaCriativos, ResultadoOrquestracao } from "@/components/CreativeGallery";
-import { ArrowDown, CheckCircle, AlertTriangle } from "lucide-react";
+import { Cabecalho } from "@/components/Header";
+import { AlertTriangle, ArrowDown, CheckCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+const enderecoApi = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export default function PaginaEstudio() {
   const [conectado, definirConectado] = useState<boolean>(true);
   const [emExecucao, definirEmExecucao] = useState<boolean>(false);
   const [etapaAtual, definirEtapaAtual] = useState<number>(0);
   const [geracaoConcluida, definirGeracaoConcluida] = useState<boolean>(false);
-  const [ultimoBriefing, definirUltimoBriefing] = useState<DadosBriefing | null>(null);
-  const [resultadoOrquestracao, definirResultadoOrquestracao] = useState<ResultadoOrquestracao | null>(null);
+  const [ultimoBriefing, definirUltimoBriefing] =
+    useState<DadosBriefing | null>(null);
+  const [resultadoOrquestracao, definirResultadoOrquestracao] =
+    useState<ResultadoOrquestracao | null>(null);
   const [erroRequisicao, definirErroRequisicao] = useState<string | null>(null);
 
   const secaoStatusRef = useRef<HTMLDivElement | null>(null);
@@ -23,7 +30,7 @@ export default function PaginaEstudio() {
   useEffect(() => {
     const verificarServidor = async () => {
       try {
-        const resposta = await fetch("http://localhost:8000/health", {
+        const resposta = await fetch(`${enderecoApi}/health`, {
           cache: "no-store",
         });
         definirConectado(resposta.ok);
@@ -49,7 +56,10 @@ export default function PaginaEstudio() {
     definirEtapaAtual(1);
 
     const scrollStatus = setTimeout(() => {
-      secaoStatusRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      secaoStatusRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
     }, 100);
     temporizadoresRef.current.push(scrollStatus);
 
@@ -59,7 +69,7 @@ export default function PaginaEstudio() {
     temporizadoresRef.current.push(temporizador1, temporizador2, temporizador3);
 
     try {
-      const resposta = await fetch("http://localhost:8000/api/v1/orquestracao/briefing", {
+      const resposta = await fetch(`${enderecoApi}/api/v1/campanhas/gerar`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -68,14 +78,20 @@ export default function PaginaEstudio() {
       });
 
       if (!resposta.ok) {
-        let mensagemErro = "Falha ao processar campanha no servidor de orquestração.";
+        let mensagemErro =
+          "Não foi possível processar a campanha neste momento.";
+        let corpoErro: { detail?: unknown } | null = null;
         try {
-          const corpoErro = await resposta.json();
-          if (corpoErro && corpoErro.detail) {
+          corpoErro = (await resposta.json()) as { detail?: unknown };
+          if (
+            typeof corpoErro?.detail === "string" &&
+            corpoErro.detail.trim()
+          ) {
             mensagemErro = corpoErro.detail;
           }
         } catch {
-          mensagemErro = `Erro HTTP ${resposta.status}: ${resposta.statusText}`;
+          mensagemErro =
+            "O servidor retornou uma resposta inválida. Tente novamente.";
         }
         throw new Error(mensagemErro);
       }
@@ -89,7 +105,10 @@ export default function PaginaEstudio() {
       definirGeracaoConcluida(true);
 
       const scrollGaleria = setTimeout(() => {
-        secaoGaleriaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        secaoGaleriaRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
       }, 200);
       temporizadoresRef.current.push(scrollGaleria);
     } catch (erroCapturado: unknown) {
@@ -101,13 +120,20 @@ export default function PaginaEstudio() {
       definirGeracaoConcluida(false);
 
       const mensagemErro =
-        erroCapturado instanceof Error ? erroCapturado.message : String(erroCapturado);
+        erroCapturado instanceof Error
+          ? erroCapturado.message
+          : String(erroCapturado);
 
-      const mensagemFinal =
-        mensagemErro && !mensagemErro.includes("Failed to fetch")
-          ? mensagemErro
-          : "Não foi possível conectar ao servidor FastAPI (http://localhost:8000). Certifique-se de que o back-end está em execução.";
+      const falhaDeRede =
+        erroCapturado instanceof TypeError ||
+        /failed to fetch|networkerror|load failed|network request failed/i.test(
+          mensagemErro,
+        );
+      const mensagemFinal = falhaDeRede
+        ? `Não foi possível conectar ao servidor de campanhas (${enderecoApi}). Verifique sua conexão e tente novamente.`
+        : mensagemErro || "Ocorreu uma falha inesperada. Tente novamente.";
 
+      definirConectado(false);
       definirErroRequisicao(mensagemFinal);
     }
   };
@@ -131,8 +157,9 @@ export default function PaginaEstudio() {
                 Crie e Adapte Criativos Multicanal de Varejo
               </h1>
               <p className="mt-2 text-base text-slate-300 max-w-3xl leading-relaxed">
-                Preencha o briefing da campanha, selecione os canais desejados e acompanhe a
-                geração assistida por agentes especializados em tempo real integrada à API FastAPI.
+                Preencha o briefing da campanha, selecione os canais desejados e
+                acompanhe a geração assistida por agentes especializados em
+                tempo real integrada à API FastAPI.
               </p>
             </div>
 
@@ -153,8 +180,12 @@ export default function PaginaEstudio() {
           <div className="rounded-2xl border border-rose-500/50 bg-rose-500/10 p-5 text-rose-200 shadow-xl flex items-start gap-3.5 animate-fadeIn">
             <AlertTriangle className="h-6 w-6 text-rose-400 shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <h4 className="font-bold text-white">Falha na Orquestração da Campanha</h4>
-              <p className="text-sm text-rose-200 leading-relaxed">{erroRequisicao}</p>
+              <h4 className="font-bold text-white">
+                Falha na Orquestração da Campanha
+              </h4>
+              <p className="text-sm text-rose-200 leading-relaxed">
+                {erroRequisicao}
+              </p>
             </div>
           </div>
         )}
@@ -176,10 +207,7 @@ export default function PaginaEstudio() {
                 <ArrowDown className="h-4 w-4 text-[#C5111E]" />
               </div>
 
-              <StatusMotor
-                etapaAtual={etapaAtual}
-                emExecucao={emExecucao}
-              />
+              <StatusMotor etapaAtual={etapaAtual} emExecucao={emExecucao} />
             </section>
           </div>
         )}
@@ -216,10 +244,12 @@ export default function PaginaEstudio() {
       <footer className="mt-20 border-t border-[#18375E] bg-[#061226] py-8 text-center text-sm text-slate-400">
         <div className="mx-auto max-w-7xl px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <span>
-            © 2026 <strong>Retail Creative Engine</strong>. Todos os direitos reservados.
+            © 2026 <strong>Retail Creative Engine</strong>. Todos os direitos
+            reservados.
           </span>
           <span className="text-sm text-slate-300 font-medium">
-            Estúdio Criativo Integrado • Orquestração com FastAPI e Multi-Agentes
+            Estúdio Criativo Integrado • Orquestração com FastAPI e
+            Multi-Agentes
           </span>
         </div>
       </footer>

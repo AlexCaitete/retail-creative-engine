@@ -1,244 +1,265 @@
-from typing import List, Optional
-from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, status
+import asyncio
+from typing import Annotated, Optional
+
+from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, model_validator
-
-load_dotenv()
 
 from app.agents.orquestrador import AgenteOrquestrador
 from app.agents.sintese_visual import DIRETORIO_CRIATIVOS
+from app.core.config import Configuracoes, obter_configuracoes
+from app.models.models import (
+    RequisicaoBriefing,
+    RequisicaoMetricasPublicacao,
+    RequisicaoSinteseVisual,
+    ResultadoCampanha,
+)
 from app.services.chat_servico import ServicoChatAssistente
 
 
-class FormatoCanal(BaseModel):
-    idCanal: str = Field(..., min_length=1)
-    nomeCanal: str = Field(..., min_length=1)
-    formatosSelecionados: List[str] = Field(default_factory=list)
-
-
-class RequisicaoBriefing(BaseModel):
-    nomeCampanha: str = Field(..., min_length=2)
-    objetivo: str = Field(..., min_length=2)
-    publicoAlvo: str = Field(..., min_length=2)
-    mensagemGeral: str = Field(..., min_length=2)
-    canais: List[FormatoCanal] = Field(..., min_items=1)
-    modoOperacao: Optional[str] = Field(default="Padrao")
-
-
-class RequisicaoSinteseVisual(BaseModel):
-    prompt: str = Field(..., min_length=10)
-    proporcao: str = Field(default="1:1", pattern=r"^(1:1|4:5|9:16)$")
-
-
-class RequisicaoMetricasPublicacao(BaseModel):
-    canal: str = Field(..., min_length=1)
-    formato: str = Field(..., min_length=1)
-    impressoes: int = Field(..., ge=1)
-    cliques: int = Field(..., ge=0)
-    conversoes: int = Field(..., ge=0)
-    campanha: Optional[str] = None
-    destaque_promocional: Optional[str] = None
-    receita: Optional[float] = Field(default=None, ge=0)
-
-    @model_validator(mode="after")
-    def validar_funil(self):
-        if self.cliques > self.impressoes:
-            raise ValueError("O número de cliques não pode ser maior que o de impressões.")
-        if self.conversoes > self.cliques:
-            raise ValueError("O número de conversões não pode ser maior que o de cliques.")
-        return self
-
-
+configuracoes = obter_configuracoes()
 aplicativo = FastAPI(
     title="Retail Creative Engine - API",
-    description="API do ecossistema inteligente de criação e governança para o varejo",
-    version="1.0.0",
+    description="API de criação e governança para campanhas do varejo farmacêutico.",
+    version="2.0.0",
 )
-
-origens_permitidas = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-]
-
 aplicativo.add_middleware(
     CORSMiddleware,
-    allow_origins=origens_permitidas,
+    allow_origins=configuracoes.origens_cors,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-orquestrador_padrao = AgenteOrquestrador(identificador_sessao="sessao_global_varejo")
+orquestrador_padrao = AgenteOrquestrador(
+    identificador_sessao="sessao_global_varejo",
+    configuracoes=configuracoes,
+)
 servico_chat_global = ServicoChatAssistente()
-
 DIRETORIO_CRIATIVOS.mkdir(parents=True, exist_ok=True)
 aplicativo.mount("/criativos", StaticFiles(directory=DIRETORIO_CRIATIVOS), name="criativos")
 
 
+def obter_orquestrador() -> AgenteOrquestrador:
+    return orquestrador_padrao
+
+
+def obter_servico_chat() -> ServicoChatAssistente:
+    return servico_chat_global
+
+
+OrquestradorDependencia = Annotated[AgenteOrquestrador, Depends(obter_orquestrador)]
+ServicoChatDependencia = Annotated[ServicoChatAssistente, Depends(obter_servico_chat)]
+
+
+def extrair_codigo_erro(erro: Exception) -> Optional[int]:
+    for nome_atributo in ("code", "status_code"):
+        valor = getattr(erro, nome_atributo, None)
+        if isinstance(valor, int):
+            return valor
+
+    resposta = getattr(erro, "response", None)
+    codigo_resposta = getattr(resposta, "status_code", None)
+    if isinstance(codigo_resposta, int):
+        return codigo_resposta
+
+    texto_erro = str(erro).upper()
+    if "RESOURCE_EXHAUSTED" in texto_erro or "RATE LIMIT" in texto_erro or "429" in texto_erro:
+        return 429
+    if "UNAUTHENTICATED" in texto_erro or "UNAUTHORIZED" in texto_erro or "401" in texto_erro:
+        return 401
+    if "PERMISSION_DENIED" in texto_erro or "FORBIDDEN" in texto_erro or "403" in texto_erro:
+        return 403
+    if "TIMEOUT" in texto_erro or "DEADLINE_EXCEEDED" in texto_erro:
+        return 503
+    return None
+
+
+def mapear_falha_ia(erro: Exception) -> tuple[int, str]:
+    codigo_erro = extrair_codigo_erro(erro)
+    if codigo_erro == 429:
+        return (
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "⚠️ Limite diário da Inteligência Artificial atingido. Como estamos no plano gratuito, "
+            "por favor, utilize outra chave de acesso ou aguarde o ciclo de renovação.",
+        )
+    if codigo_erro in (401, 403):
+        return (
+            status.HTTP_502_BAD_GATEWAY,
+            "🔒 Falha de autenticação. A chave de acesso do Gemini configurada no servidor é inválida ou expirou.",
+        )
+    if codigo_erro in (500, 503) or isinstance(erro, (TimeoutError, asyncio.TimeoutError, ConnectionError)):
+        return (
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "⏳ Os servidores da Inteligência Artificial estão sobrecarregados no momento. "
+            "Aguarde alguns instantes e tente novamente.",
+        )
+    return (
+        status.HTTP_502_BAD_GATEWAY,
+        "Não foi possível concluir a comunicação com a Inteligência Artificial. "
+        "Tente novamente em alguns instantes.",
+    )
+
+
+def criar_erro_http(erro: Exception) -> HTTPException:
+    codigo_http, mensagem = mapear_falha_ia(erro)
+    return HTTPException(status_code=codigo_http, detail=mensagem)
+
+
 @aplicativo.get("/")
-def rota_raiz():
+async def rota_raiz() -> dict[str, str]:
     return {
         "sistema": "Retail Creative Engine",
         "status": "operacional",
-        "versao": "1.0.0",
-        "mensagem": "Servidor FastAPI ativo e conectado ao ecossistema de criação e governança.",
+        "versao": "2.0.0",
+        "mensagem": "Servidor FastAPI ativo e conectado ao ecossistema de criação.",
     }
 
 
 @aplicativo.get("/health")
-def verificar_saude():
+async def verificar_saude() -> dict[str, str]:
     return {"status": "ok"}
 
 
 @aplicativo.get("/status-orquestrador")
-def obter_status_orquestrador():
+async def obter_status_orquestrador(orquestrador: OrquestradorDependencia) -> dict[str, object]:
+    contexto = await orquestrador.obter_contexto()
     return {
-        "status_operacional": orquestrador_padrao.status_operacional,
-        "identificador_sessao": orquestrador_padrao.identificador_sessao,
-        "contexto_carregado": bool(orquestrador_padrao.contexto_campanha),
+        "status_operacional": orquestrador.status_operacional,
+        "identificador_sessao": orquestrador.identificador_sessao,
+        "contexto_carregado": bool(contexto),
     }
 
 
-@aplicativo.post("/api/v1/orquestracao/briefing", status_code=status.HTTP_200_OK)
-def orquestrar_briefing_campanha(requisicao: RequisicaoBriefing):
+async def executar_geracao(
+    requisicao: RequisicaoBriefing,
+    orquestrador: AgenteOrquestrador,
+) -> ResultadoCampanha:
     try:
-        dados_dicionario = requisicao.model_dump()
-
-        if not dados_dicionario.get("nomeCampanha", "").strip():
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="O nome da campanha é obrigatório e não pode conter apenas espaços em branco.",
-            )
-
-        if not dados_dicionario.get("canais"):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="É obrigatório selecionar ao menos um canal de distribuição para a campanha.",
-            )
-
-        resultado = orquestrador_padrao.simular_tomada_decisao(dados_dicionario)
-
-        if not resultado or resultado.get("status") != "sucesso":
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Ocorreu uma falha interna na tomada de decisão dos agentes orquestradores.",
-            )
-
-        return resultado
-
-    except HTTPException as erro_http:
-        raise erro_http
+        resultado = await orquestrador.gerar_campanha(requisicao.model_dump())
+        return ResultadoCampanha.model_validate(resultado)
     except ValueError as erro_valor:
+        if str(erro_valor).startswith("Falha Crítica de Compliance"):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=(
+                    "Campanha reprovada por diretrizes de saúde. "
+                    f"{erro_valor}"
+                ),
+            ) from erro_valor
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Dados inconsistentes fornecidos no briefing: {str(erro_valor)}",
-        )
+            detail=f"Dados inconsistentes fornecidos no briefing: {erro_valor}",
+        ) from erro_valor
     except Exception as erro_inesperado:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Erro inesperado durante o processamento da campanha: {str(erro_inesperado)}",
-        )
+        raise criar_erro_http(erro_inesperado) from erro_inesperado
+
+
+@aplicativo.post(
+    "/api/v1/campanhas/gerar",
+    response_model=ResultadoCampanha,
+    status_code=status.HTTP_200_OK,
+)
+async def gerar_campanha(
+    requisicao: RequisicaoBriefing,
+    orquestrador: OrquestradorDependencia,
+) -> ResultadoCampanha:
+    return await executar_geracao(requisicao, orquestrador)
+
+
+@aplicativo.post(
+    "/api/v1/orquestracao/briefing",
+    response_model=ResultadoCampanha,
+    status_code=status.HTTP_200_OK,
+)
+async def orquestrar_briefing_campanha(
+    requisicao: RequisicaoBriefing,
+    orquestrador: OrquestradorDependencia,
+) -> ResultadoCampanha:
+    return await executar_geracao(requisicao, orquestrador)
 
 
 @aplicativo.get("/api/v1/analise/comportamento")
-def analisar_comportamento_cliente(publico_alvo: str = "", canais: Optional[str] = None):
+async def analisar_comportamento_cliente(
+    orquestrador: OrquestradorDependencia,
+    publico_alvo: str = "",
+    canais: Optional[str] = None,
+) -> dict[str, object]:
     canais_selecionados = [canal.strip() for canal in canais.split(",")] if canais else None
-    return orquestrador_padrao.agente_analise.analisar_comportamento(publico_alvo, canais_selecionados)
+    return await asyncio.to_thread(
+        orquestrador.agente_analise.analisar_comportamento,
+        publico_alvo,
+        canais_selecionados,
+    )
 
 
 @aplicativo.post("/api/v1/sintese-visual/gerar", status_code=status.HTTP_200_OK)
-def gerar_imagem_criativo(requisicao: RequisicaoSinteseVisual):
-    agente = orquestrador_padrao.agente_sintese_visual
+async def gerar_imagem_criativo(
+    requisicao: RequisicaoSinteseVisual,
+    orquestrador: OrquestradorDependencia,
+) -> dict[str, object]:
+    agente = orquestrador.agente_sintese_visual
     if not agente.ia_disponivel():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Geração de imagens por IA indisponível: defina OPENAI_API_KEY no arquivo backend/.env.",
+            detail="Geração de imagens indisponível: defina GEMINI_API_KEY no arquivo backend/.env.",
         )
-
     try:
-        return agente.renderizar_com_ia(requisicao.prompt, requisicao.proporcao)
+        return await asyncio.to_thread(agente.renderizar_com_ia, requisicao.prompt, requisicao.proporcao)
     except Exception as erro_geracao:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"O provedor de IA generativa não conseguiu gerar a imagem: {str(erro_geracao)}",
-        )
+        raise criar_erro_http(erro_geracao) from erro_geracao
 
 
 @aplicativo.post("/api/v1/otimizacao/metricas", status_code=status.HTTP_201_CREATED)
-def registrar_metricas_publicacao(requisicao: RequisicaoMetricasPublicacao):
-    return orquestrador_padrao.agente_otimizacao.registrar_metricas(requisicao.model_dump())
-
-
-@aplicativo.post("/api/v1/otimizacao/simular-publicacao", status_code=status.HTTP_200_OK)
-def simular_publicacao_ultima_campanha(semente: Optional[int] = None):
-    plano = orquestrador_padrao.ultimo_resultado.get("plano_execucao_canais")
-
-    if not plano:
-        plano = [
-            {
-                "canal": "Instagram",
-                "detalhes_formatos": [
-                    {"formato": "feed", "conteudo_criativo": {"destaque_promocional": "Até 50% OFF"}},
-                    {"formato": "stories", "conteudo_criativo": {"destaque_promocional": "Leve 3 Pague 2"}}
-                ]
-            },
-            {
-                "canal": "WhatsApp",
-                "detalhes_formatos": [
-                    {"formato": "card", "conteudo_criativo": {"destaque_promocional": "Frete Grátis"}}
-                ]
-            }
-        ]
-
-    resultados = orquestrador_padrao.agente_otimizacao.simular_publicacao(plano, semente)
-    return {
-        "campanha": orquestrador_padrao.ultimo_resultado.get("campanha", "Campanha Demonstrativa"),
-        "publicacoes_simuladas": len(resultados),
-        "resultados": resultados,
-    }
+async def registrar_metricas_publicacao(
+    requisicao: RequisicaoMetricasPublicacao,
+    orquestrador: OrquestradorDependencia,
+) -> dict[str, object]:
+    return await asyncio.to_thread(
+        orquestrador.agente_otimizacao.registrar_metricas,
+        requisicao.model_dump(),
+    )
 
 
 @aplicativo.get("/api/v1/otimizacao/relatorio")
-def obter_relatorio_otimizacao():
-    return orquestrador_padrao.agente_otimizacao.gerar_relatorio()
+async def obter_relatorio_otimizacao(
+    orquestrador: OrquestradorDependencia,
+) -> dict[str, object]:
+    return await asyncio.to_thread(orquestrador.agente_otimizacao.gerar_relatorio)
 
 
 @aplicativo.websocket("/api/v1/stream/assistente-executivo")
-async def websocket_assistente_executivo(conexao: WebSocket):
+async def websocket_assistente_executivo(
+    conexao: WebSocket,
+    orquestrador: OrquestradorDependencia,
+    servico_chat: ServicoChatDependencia,
+) -> None:
     await conexao.accept()
     try:
-        contexto_inicial = orquestrador_padrao.obter_contexto()
-        mensagem_abertura = servico_chat_global.gerar_mensagem_inicial(contexto_inicial)
+        contexto_inicial = await orquestrador.obter_contexto()
+        mensagem_abertura = await asyncio.to_thread(servico_chat.gerar_mensagem_inicial, contexto_inicial)
         await conexao.send_json(mensagem_abertura)
-
         while True:
             conteudo_recebido = await conexao.receive_text()
-            contexto_atualizado = orquestrador_padrao.obter_contexto()
-            resposta_gerada = servico_chat_global.processar_mensagem(
+            contexto_atualizado = await orquestrador.obter_contexto()
+            resposta_gerada = await asyncio.to_thread(
+                servico_chat.processar_mensagem,
                 conteudo_recebido,
                 contexto_atualizado,
             )
             await conexao.send_json(resposta_gerada)
-
     except WebSocketDisconnect:
-        pass
+        return
     except Exception as erro_conexao:
         try:
             await conexao.send_json({
                 "autor": "ia",
-                "texto": f"Ocorreu uma inconsistência no fluxo de comunicação: {str(erro_conexao)}",
+                "texto": f"Ocorreu uma inconsistência no fluxo de comunicação: {erro_conexao}",
                 "tipo": "erro",
                 "status": "erro",
             })
-        except Exception:
-            pass
         finally:
-            try:
-                await conexao.close()
-            except Exception:
-                pass
+            await conexao.close()
 
 
 if __name__ == "__main__":
