@@ -51,6 +51,7 @@ export default function PaginaEstudio() {
 
     definirErroRequisicao(null);
     definirUltimoBriefing(dados);
+    definirResultadoOrquestracao(null);
     definirEmExecucao(true);
     definirGeracaoConcluida(false);
     definirEtapaAtual(1);

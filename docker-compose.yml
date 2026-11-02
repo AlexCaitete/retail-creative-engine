@@ -13,6 +13,9 @@ services:
       - ./backend/.env
     environment:
       - PYTHONUNBUFFERED=1
+      - DIRETORIO_CRIATIVOS=/app/dados/criativos
+    volumes:
+      - dados_governanca:/app/dados
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
       interval: 10s
@@ -41,6 +44,9 @@ services:
         condition: service_healthy
     networks:
       - retail-creative-network
+
+volumes:
+  dados_governanca:
 
 networks:
   retail-creative-network:

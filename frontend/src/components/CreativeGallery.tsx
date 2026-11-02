@@ -6,21 +6,23 @@ import {
   CalendarDays,
   ChartLine,
   CheckCircle,
-  Download,
   Image as IconeImagem,
   Layers,
   LayoutTemplate,
   Lightbulb,
-  Share2,
   ShieldCheck,
   Sparkles,
-  ThumbsUp,
   TrendingUp,
   Users,
   WandSparkles,
 } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { DadosBriefing } from "./BriefingForm";
+import {
+  CampoResponsavel,
+  PainelRevisao,
+  PecaGovernanca,
+} from "./PainelRevisao";
 
 export interface ItemCriativo {
   id: string;
@@ -30,12 +32,11 @@ export interface ItemCriativo {
   textoApoio: string;
   descontoDestaque: string;
   chamadaAcao: string;
-  pontuacaoConformidade: number;
-  aprovado: boolean;
   proporcaoTela: string;
   previaSvg?: string;
   previsao?: PrevisaoDesempenho;
   ajuste?: AjusteAprendizado | null;
+  peca: PecaGovernanca;
 }
 
 export interface PrevisaoDesempenho {
@@ -92,17 +93,13 @@ export interface DetalheFormatoOrquestrado {
       resolucao_recomendada: string;
     };
   };
-  auditoria_compliance?: {
-    aprovado: boolean;
-    pontuacao_conformidade: number;
-    status_regulamentar: string;
-  };
   sintese_visual?: {
     previa_svg: string;
     prompt_geracao: string;
   };
   previsao_desempenho?: PrevisaoDesempenho;
   ajuste_aprendizado?: AjusteAprendizado | null;
+  governanca: PecaGovernanca;
 }
 
 export interface CanalOrquestrado {
@@ -115,7 +112,14 @@ export interface CanalOrquestrado {
 export interface ResultadoOrquestracao {
   status: string;
   identificador_sessao: string;
+  campanha_id: string;
   campanha: string;
+  resumo_governanca: {
+    total_pecas: number;
+    por_estado: Partial<Record<PecaGovernanca["estado"], number>>;
+    total_alertas: number;
+    bloqueios: string[];
+  };
   avaliacao_estrategica?: {
     valido: boolean;
     total_canais_selecionados: number;
@@ -145,12 +149,11 @@ export interface PropriedadesGaleriaCriativos {
 export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
   briefing,
   resultadoOrquestracao,
+  carregando = false,
 }) => {
-  const [identificadorBaixando, definirIdentificadorBaixando] = useState<
-    string | null
-  >(null);
-  const [aprovacoesCustomizadas, definirAprovacoesCustomizadas] = useState<
-    Record<string, boolean>
+  const [responsavel, definirResponsavel] = useState<string>("");
+  const [pecasAtualizadas, definirPecasAtualizadas] = useState<
+    Record<string, PecaGovernanca>
   >({});
   const [modosLayout, definirModosLayout] = useState<Record<string, boolean>>(
     {},
@@ -188,15 +191,13 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
                 "Oferta Especial",
               chamadaAcao:
                 detalhe.conteudo_criativo?.chamada_acao || "Aproveite Agora",
-              pontuacaoConformidade:
-                detalhe.auditoria_compliance?.pontuacao_conformidade ?? 99,
-              aprovado: Boolean(detalhe.auditoria_compliance?.aprovado ?? true),
               proporcaoTela:
                 detalhe.diretrizes_visuais?.especificacao_tecnica
                   ?.classe_proporcao || "aspect-square",
               previaSvg: detalhe.sintese_visual?.previa_svg,
               previsao: detalhe.previsao_desempenho,
               ajuste: detalhe.ajuste_aprendizado,
+              peca: detalhe.governanca,
             });
           });
         },
@@ -205,83 +206,26 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
       return novosCriativos;
     }
 
-    return [
-      {
-        id: "criativo-1",
-        formato: "Story (9:16)",
-        canal: "Instagram / WhatsApp Status",
-        tituloPrincipal:
-          briefing?.nomeCampanha || "Festival de Beleza & Bem-Estar",
-        textoApoio:
-          briefing?.mensagemGeral ||
-          "Cuidar de você é a nossa prioridade. Renove sua rotina de cuidados com produtos selecionados.",
-        descontoDestaque: "Até 40% OFF",
-        chamadaAcao: "Arraste para Conferir Ofertas",
-        pontuacaoConformidade: 99,
-        aprovado: true,
-        proporcaoTela: "aspect-[9/16]",
-      },
-      {
-        id: "criativo-2",
-        formato: "Feed (1:1)",
-        canal: "Instagram / Facebook",
-        tituloPrincipal: "Sua Saúde & Bem-Estar em 1º Lugar",
-        textoApoio:
-          "Descontos exclusivos nas lojas da rede e no aplicativo oficial para toda a sua família.",
-        descontoDestaque: "Leve 3 Pague 2",
-        chamadaAcao: "Comprar nas Lojas ou App",
-        pontuacaoConformidade: 98,
-        aprovado: true,
-        proporcaoTela: "aspect-square",
-      },
-      {
-        id: "criativo-3",
-        formato: "Card Mensagem Direta",
-        canal: "WhatsApp Empresas",
-        tituloPrincipal: "Oferta Exclusiva no Clube de Benefícios",
-        textoApoio:
-          "Peça agora pelo WhatsApp e receba em até 2 horas na sua casa com entrega rápida e segura.",
-        descontoDestaque: "Frete Grátis na 1ª Compra",
-        chamadaAcao: "Pedir pelo WhatsApp",
-        pontuacaoConformidade: 100,
-        aprovado: false,
-        proporcaoTela: "aspect-[4/5]",
-      },
-    ];
+    return [];
   }, [resultadoOrquestracao, briefing]);
 
   const criativosExibidos = useMemo(() => {
     return criativosBase.map((item) => ({
       ...item,
-      aprovado:
-        aprovacoesCustomizadas[item.id] !== undefined
-          ? aprovacoesCustomizadas[item.id]
-          : item.aprovado,
+      peca: pecasAtualizadas[item.peca.peca_id] ?? item.peca,
     }));
-  }, [criativosBase, aprovacoesCustomizadas]);
+  }, [criativosBase, pecasAtualizadas]);
 
-  const alternarAprovacao = (id: string) => {
-    definirAprovacoesCustomizadas((anterior) => {
-      const valorAtual =
-        anterior[id] !== undefined
-          ? anterior[id]
-          : (criativosBase.find((c) => c.id === id)?.aprovado ?? false);
-      return {
-        ...anterior,
-        [id]: !valorAtual,
-      };
-    });
+  const atualizarPeca = (peca: PecaGovernanca) => {
+    definirPecasAtualizadas((anterior) => ({
+      ...anterior,
+      [peca.peca_id]: peca,
+    }));
   };
 
-  const tratarDownload = (id: string) => {
-    definirIdentificadorBaixando(id);
-    setTimeout(() => {
-      definirIdentificadorBaixando(null);
-      alert(
-        "Criativo exportado com sucesso em alta definição (PNG 300 DPI) com conformidade validada!",
-      );
-    }, 700);
-  };
+  const totalBloqueadas = criativosExibidos.filter(
+    (item) => !item.peca.auditoria.sem_bloqueios,
+  ).length;
 
   return (
     <section className="rounded-3xl border border-[#18375E] bg-[#0D213A]/95 p-8 shadow-2xl backdrop-blur-md">
@@ -296,16 +240,28 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
             </h2>
           </div>
           <p className="mt-1.5 text-base text-slate-300">
-            Peças diagramadas pelos agentes especializados e validadas pela
-            auditoria regulatória
+            Peças auditadas automaticamente e liberadas somente após aprovação
+            humana
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col items-start gap-3 sm:items-end">
           <span className="rounded-xl border border-[#18375E] bg-[#08172E] px-4 py-2 text-sm font-semibold text-emerald-400 flex items-center gap-2">
             <CheckCircle className="h-4 w-4" />
-            Geração Concluída ({criativosExibidos.length} Peça(s))
+            {carregando
+              ? "Gerando peças..."
+              : `Geração Concluída (${criativosExibidos.length} Peça(s))`}
           </span>
+          {totalBloqueadas > 0 && (
+            <span className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-sm font-semibold text-rose-300 flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4" />
+              {totalBloqueadas} peça(s) bloqueada(s) pelo Compliance
+            </span>
+          )}
+          <CampoResponsavel
+            valor={responsavel}
+            aoAlterar={definirResponsavel}
+          />
         </div>
       </div>
 
@@ -468,9 +424,15 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
                     </span>
                   </div>
 
-                  <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shadow-xs">
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-bold border flex items-center gap-1.5 shadow-xs ${
+                      item.peca.auditoria.sem_bloqueios
+                        ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                        : "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                    }`}
+                  >
                     <ShieldCheck className="h-4 w-4" />
-                    {item.pontuacaoConformidade}% Compliance
+                    {item.peca.auditoria.pontuacao_conformidade}/100 Compliance
                   </span>
                 </div>
 
@@ -555,53 +517,11 @@ export const GaleriaCriativos: React.FC<PropriedadesGaleriaCriativos> = ({
               </div>
             )}
 
-            <div className="flex items-center justify-between bg-[#0B1E38] p-4 text-sm">
-              <button
-                type="button"
-                onClick={() => alternarAprovacao(item.id)}
-                className={`flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all duration-200 ${
-                  item.aprovado
-                    ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                    : "bg-[#18375E] text-slate-200 hover:bg-[#204573] hover:text-white"
-                }`}
-              >
-                {item.aprovado ? (
-                  <>
-                    <CheckCircle className="h-4 w-4" />
-                    <span>Aprovado</span>
-                  </>
-                ) : (
-                  <>
-                    <ThumbsUp className="h-4 w-4" />
-                    <span>Aprovar</span>
-                  </>
-                )}
-              </button>
-
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  title="Compartilhar"
-                  className="rounded-xl border border-[#18375E] p-2 text-slate-300 hover:bg-[#18375E] hover:text-white transition-colors"
-                >
-                  <Share2 className="h-4 w-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => tratarDownload(item.id)}
-                  disabled={identificadorBaixando === item.id}
-                  className="flex items-center gap-2 rounded-xl bg-[#C5111E] px-4 py-2 font-bold text-white shadow-sm hover:bg-[#D90429] active:scale-95 transition-all duration-200"
-                >
-                  <Download className="h-4 w-4" />
-                  <span>
-                    {identificadorBaixando === item.id
-                      ? "Baixando..."
-                      : "Download"}
-                  </span>
-                </button>
-              </div>
-            </div>
+            <PainelRevisao
+              peca={item.peca}
+              responsavel={responsavel}
+              aoAtualizar={atualizarPeca}
+            />
           </div>
         ))}
       </div>

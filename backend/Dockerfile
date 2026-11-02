@@ -21,7 +21,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Executa como usuário sem privilégios
-RUN useradd --create-home --uid 1000 appuser && chown -R appuser /app
+RUN useradd --create-home --uid 1000 appuser && mkdir -p /app/dados && chown -R appuser /app
 USER appuser
 
 EXPOSE 8000

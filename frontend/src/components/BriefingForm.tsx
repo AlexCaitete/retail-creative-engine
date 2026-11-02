@@ -32,6 +32,7 @@ export interface DadosBriefing {
   objetivo: string;
   publicoAlvo: string;
   mensagemGeral: string;
+  condicoesOferta: string;
   canais: { idCanal: string; nomeCanal: string; formatosSelecionados: string[] }[];
   modoOperacao: string;
 }
@@ -127,6 +128,9 @@ export const FormularioBriefing: React.FC<PropriedadesFormularioBriefing> = ({
   );
   const [mensagemGeral, definirMensagemGeral] = useState<string>(
     "Cuidar de você é o nosso compromisso. Aproveite descontos especiais em produtos selecionados nas lojas físicas e no aplicativo."
+  );
+  const [condicoesOferta, definirCondicoesOferta] = useState<string>(
+    "Ofertas válidas enquanto durarem os estoques. Consulte as condições no app e nas lojas."
   );
   const [canais, definirCanais] = useState<ConfiguracaoRede[]>(() => OBTER_REDES_PADRAO());
   const [modoOperacao, definirModoOperacao] = useState<string>("Padrao");
@@ -295,6 +299,7 @@ export const FormularioBriefing: React.FC<PropriedadesFormularioBriefing> = ({
       objetivo,
       publicoAlvo,
       mensagemGeral,
+      condicoesOferta,
       canais: canaisAtivos,
       modoOperacao,
     });
@@ -412,6 +417,23 @@ export const FormularioBriefing: React.FC<PropriedadesFormularioBriefing> = ({
             placeholder="Descreva a mensagem central, tom acolhedor e ofertas em foco..."
             className="w-full rounded-2xl border border-[#18375E] bg-[#08172E] p-4 text-base text-white placeholder:text-slate-400 transition-all duration-200 focus:border-[#C5111E] focus:outline-hidden focus:ring-2 focus:ring-[#C5111E]/40 leading-relaxed"
           />
+        </div>
+
+        <div>
+          <label className="mb-2.5 block text-sm font-bold uppercase tracking-wider text-slate-200">
+            Condições da Oferta
+          </label>
+          <input
+            type="text"
+            value={condicoesOferta}
+            onChange={(e) => definirCondicoesOferta(e.target.value)}
+            maxLength={180}
+            placeholder="Ex: Válido até 30/11 ou enquanto durarem os estoques."
+            className="w-full rounded-2xl border border-[#18375E] bg-[#08172E] px-5 py-3.5 text-base text-white placeholder:text-slate-400 transition-all duration-200 focus:border-[#C5111E] focus:outline-hidden focus:ring-2 focus:ring-[#C5111E]/40"
+          />
+          <span className="mt-1.5 block text-sm text-slate-400">
+            Aparece na arte. Sem esse texto, peças com oferta seguem para a revisão com alerta.
+          </span>
         </div>
 
         <div>

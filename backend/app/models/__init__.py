@@ -1,6 +1,7 @@
 from app.models.models import (
 	ConteudoCriativo,
 	FormatoCanal,
+	RequisicaoAcaoPeca,
 	RequisicaoBriefing,
 	RequisicaoMetricasPublicacao,
 	RequisicaoSinteseVisual,
@@ -12,6 +13,7 @@ from app.models.models import (
 __all__ = [
 	"ConteudoCriativo",
 	"FormatoCanal",
+	"RequisicaoAcaoPeca",
 	"RequisicaoBriefing",
 	"RequisicaoMetricasPublicacao",
 	"RequisicaoSinteseVisual",

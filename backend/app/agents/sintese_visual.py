@@ -86,6 +86,7 @@ class AgenteSinteseVisual:
         conteudo_criativo: Dict[str, Any],
         diretrizes_visuais: Dict[str, Any],
         aviso_legal: str,
+        condicoes_oferta: str = "",
     ) -> str:
         paleta = diretrizes_visuais["paleta_cores"]
         largura, altura = (
@@ -114,6 +115,13 @@ class AgenteSinteseVisual:
 
         largura_selo = len(conteudo_criativo["destaque_promocional"]) * 21 + 80
         topo_cta = altura - 170
+        linhas_condicoes = textwrap.wrap(condicoes_oferta, width=95)[:2]
+        posicao_aviso = altura - 64 if linhas_condicoes else altura - 48
+        elementos_condicoes = "".join(
+            f'<text x="{largura / 2}" y="{altura - 38 + 22 * indice}" font-size="18" text-anchor="middle" '
+            f'fill="{paleta["cor_texto_suporte"]}">{html.escape(linha)}</text>'
+            for indice, linha in enumerate(linhas_condicoes)
+        )
         svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{largura}" height="{altura}" viewBox="0 0 {largura} {altura}" font-family="Arial, sans-serif">
 <defs>
 <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{paleta['cor_card']}"/><stop offset="1" stop-color="{paleta['cor_fundo']}"/></linearGradient>
@@ -130,7 +138,8 @@ class AgenteSinteseVisual:
 {elementos_apoio}
 <rect x="{margem}" y="{topo_cta}" width="{largura - margem * 2}" height="76" rx="38" fill="{paleta['cor_primaria']}"/>
 <text x="{largura / 2}" y="{topo_cta + 50}" font-size="32" font-weight="700" text-anchor="middle" fill="#FFFFFF">{html.escape(conteudo_criativo['chamada_acao'])}</text>
-<text x="{largura / 2}" y="{altura - 48}" font-size="22" text-anchor="middle" fill="{paleta['cor_texto_suporte']}">{html.escape(aviso_legal)}</text>
+<text x="{largura / 2}" y="{posicao_aviso}" font-size="22" text-anchor="middle" fill="{paleta['cor_texto_suporte']}">{html.escape(aviso_legal)}</text>
+{elementos_condicoes}
 </svg>"""
 
         return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
@@ -141,6 +150,7 @@ class AgenteSinteseVisual:
         diretrizes_visuais: Dict[str, Any],
         aviso_legal: str,
         categoria_destaque: Optional[str] = None,
+        condicoes_oferta: str = "",
     ) -> Dict[str, Any]:
         proporcao = diretrizes_visuais["especificacao_tecnica"]["proporcao"]
 
@@ -151,7 +161,7 @@ class AgenteSinteseVisual:
             "proporcao": proporcao,
             "tamanho_geracao_ia": TAMANHOS_GERACAO_IA.get(proporcao, "1024x1024"),
             "composicao_camadas": self.definir_composicao(diretrizes_visuais),
-            "previa_svg": self.gerar_previa_svg(conteudo_criativo, diretrizes_visuais, aviso_legal),
+            "previa_svg": self.gerar_previa_svg(conteudo_criativo, diretrizes_visuais, aviso_legal, condicoes_oferta),
             "renderizacao_ia": {
                 "provedor": "Google Gemini",
                 "modelo": self.modelo_imagem,

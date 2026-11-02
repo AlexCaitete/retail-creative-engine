@@ -15,11 +15,12 @@ O **Retail Creative Engine** é um ecossistema inteligente de criação, automa�
 - **Comunicação em Tempo Real:** WebSockets (`/api/v1/stream/assistente-executivo`) para interação bidirecional com o assistente inteligente.
 - **Controle de Versão & Qualidade:** Git, GitHub (branch `feature/agente-orquestrador-backend`), Linter (ESLint).
 - **Docker & DevOps:** Dockerfile do back-end (Python/FastAPI), Dockerfile multi-stage do front-end (Next.js standalone) e `docker-compose.yml` que sobe tudo com um único comando, com _health check_.
+- **Persistência da Governança:** SQLite (peças, estados e trilha de auditoria), em `backend/dados/governanca.db`, com volume próprio no Docker.
 - **IA Generativa de Imagens:** Integração com a API Google Gemini (Nano Banana, configurável), acionada sob demanda pelo `AgenteSinteseVisual`.
 
 ### Tecnologias e Módulos Futuros (Próximas Fases)
 
-- **Banco de Dados Relacional:** SQLite / PostgreSQL para persistência de campanhas e histórico de auditorias.
+- **Banco de Dados Relacional:** PostgreSQL para ambientes com múltiplos usuários.
 - **Banco de Dados Vetorial:** ChromaDB ou Qdrant para busca semântica de regulamentações da Anvisa.
 - **IA Generativa de Imagens (expansão):** Suporte a provedores adicionais além do Google Gemini e composição automática da arte final sobre a imagem gerada.
 - **Protocolo MCP (_Model Context Protocol_):** Padronização oficial da comunicação e descoberta de ferramentas entre os agentes.
@@ -78,7 +79,11 @@ graph TD
 ### 4. `AgenteCompliance`
 
 - **Finalidade:** Auditoria de conformidade sanitária e regulatória.
-- **Atividades:** Barre ativamente termos vetados pela Anvisa (como "cura" ou "milagroso") e valida a transparência de preços.
+- **Atividades:** Audita título, texto de apoio, chamada, destaque promocional e condições da oferta em duas camadas:
+  - **Regras determinísticas** (`backend/app/core/regras_compliance.py`): rodam sempre, com ou sem IA. Separam **bloqueios**, que impedem a peça de seguir, de **alertas**, que orientam o revisor humano.
+  - **Análise por IA** (Gemini, quando há chave): só acrescenta apontamentos e nunca remove o que as regras encontraram.
+  - **Transparência de preços:** peça com oferta (percentual, preço, "Leve X Pague Y", frete grátis ou desconto) sem as condições do briefing recebe alerta. As condições informadas aparecem na arte.
+  - A auditoria automática nunca homologa uma peça: a decisão final é sempre humana.
 
 ### 5. `ServicoChatAssistente`
 
@@ -121,6 +126,32 @@ graph TD
   - Permite **simular a publicação** da última campanha para demonstrar o ciclo de aprendizado sem dados reais.
 - **Observação:** assim como o contexto do orquestrador, o histórico de aprendizado fica em memória e é reiniciado quando o servidor reinicia.
 
+### 9. `ServicoGovernanca`
+
+- **Arquivo:** `backend/app/services/governanca_servico.py`
+- **Finalidade:** Controlar o ciclo de vida de cada peça e registrar quem decidiu o quê, quando e por quê.
+- **Fluxo de estados:**
+
+```mermaid
+graph LR
+    Rascunho[Rascunho] -->|Enviar| Revisao[Em revisão]
+    Revisao -->|Aprovar com nome e motivo| Aprovado[Aprovado]
+    Revisao -->|Reprovar com nome e motivo| Reprovado[Reprovado]
+    Aprovado -->|Liberar| Liberado[Liberado]
+    Aprovado -->|Reprovar| Reprovado
+    Liberado -->|Recolher| Reprovado
+    Compliance[Bloqueio do Compliance] -->|Automático| Reprovado
+    Liberado -->|Único estado que exporta| Exportacao[Download da arte]
+```
+
+- **O que impede uma peça inadequada de ser publicada:**
+  - Peça com bloqueio nasce **reprovada**, sem caminho para aprovação. A correção é ajustar o briefing e gerar de novo, o que cria outra peça com nova auditoria. As demais peças da campanha seguem normalmente.
+  - As regras do fluxo ficam no back-end: não é possível pular etapas, e a exportação só funciona para peças liberadas.
+  - A imagem de IA é gerada a partir do prompt da peça já auditada, nunca de um texto livre, e não é gerada para peça bloqueada ou já decidida.
+- **Onde fica a aprovação humana:** na tela **Aprovações** (`/aprovacoes`) e na galeria do estúdio. Aprovar e reprovar exigem nome e motivo. Se a peça tiver imagem de IA, o revisor também precisa confirmar que a conferiu.
+- **Trilha de auditoria:** cada ação grava responsável, data, estados e motivo. Gatilhos do SQLite impedem alterar ou apagar esses registros.
+- **Limitação atual:** ainda não há login, então o nome do responsável é informado pela própria pessoa. A lista de termos é um ponto de partida e precisa de validação de um especialista regulatório.
+
 ---
 
 ## ⚙️ Fluxo de Requisições (Controller, Service e Memória)
@@ -144,13 +175,14 @@ graph LR
 - **Síntese Visual com IA Generativa:** Prompt de imagem, composição em camadas, prévia SVG instantânea e geração da imagem base via Google Gemini.
 - **Ciclo de Aprendizagem Contínua:** Registro de métricas pós-publicação, previsão de desempenho por canal e formato e ajuste automático da mecânica promocional.
 - **Assistente Executivo com WebSocket:** Canal de comunicação bidirecional de baixa latência para interação conversacional com IA.
-- **Auditoria Sanitária Ativa:** Validação automática contra propagandas enganosas ou restrições da Anvisa.
+- **Auditoria Sanitária Ativa:** Regras determinísticas e análise por IA sobre todos os campos de texto da peça.
+- **Governança com Aprovação Humana:** Fluxo de estados, Central de Aprovação, trilha de auditoria persistente e exportação restrita a peças liberadas.
 
 ---
 
 ## 5. Regras de Negócio
 
-1. **Conformidade Sanitária Obrigatória:** Nenhuma campanha que contenha termos vetados pela Anvisa pode receber o status de homologada para publicação sem alertas ou revisões.
+1. **Conformidade Sanitária Obrigatória:** Nenhuma peça é publicada sem aprovação humana registrada, e peças com termos vetados são bloqueadas sem possibilidade de aprovação.
 2. **Nomenclatura Estrita:** Todo o código, variáveis, métodos e mensagens de erro do sistema devem ser redigidos obrigatoriamente em **Português**.
 3. **Validação de Canais:** É obrigatório o preenchimento de ao menos um canal de distribuição e um nome de campanha com tamanho mínimo válido para disparar a orquestração.
 4. **Tratamento de Exceções Descritivo:** Falhas de validação ou processamento devem retornar códigos HTTP adequados acompanhados de mensagens claras e amigáveis em português.
@@ -162,7 +194,7 @@ graph LR
 Embora o projeto utilize uma arquitetura enxuta baseada em microsserviços FastAPI e serviços especializados, a separação lógica de responsabilidades segue o padrão corporativo:
 
 - **Model (Pydantic Schemas / DTOs):** Localizados em `main.py` e nos módulos de agentes, garantem a tipagem rigorosa e a validação de entrada e saída de dados (`RequisicaoBriefing`, `FormatoCanal`).
-- **Repository (Gerenciamento de Contexto):** Atualmente implementado em memória volátil dentro do `AgenteOrquestrador` e do histórico de decisões da sessão (com persistência relacional planejada para as próximas fases).
+- **Repository (Gerenciamento de Contexto):** O contexto da sessão fica em memória dentro do `AgenteOrquestrador`. Peças, estados e trilha de auditoria ficam no SQLite, pelo `ServicoGovernanca`.
 - **Service (Regras de Negócio):** Composto pelos serviços dedicados como o `ServicoChatAssistente` e as regras de tomada de decisão.
 - **Controller (Rotas da API):** Endpoints do FastAPI mapeados em `main.py` que controlam o fluxo HTTP e WebSocket.
 
@@ -189,7 +221,7 @@ Embora o projeto utilize uma arquitetura enxuta baseada em microsserviços FastA
 ### 3. Orquestração de Briefing
 
 - **URL:** `POST /api/v1/orquestracao/briefing`
-- **Descrição:** Recebe o briefing preenchido, executa a cadeia de agentes especializados e retorna o plano completo de canais, criativos e auditoria. A resposta inclui `analise_comportamental`, `recomendacoes_otimizacao` e, em cada formato, `sintese_visual` (prompt, composição e prévia SVG), `previsao_desempenho` e `ajuste_aprendizado`.
+- **Descrição:** Recebe o briefing preenchido, executa a cadeia de agentes especializados e retorna o plano completo de canais, criativos e auditoria. A resposta inclui `analise_comportamental`, `recomendacoes_otimizacao` e, em cada formato, `sintese_visual` (prompt, composição e prévia SVG), `previsao_desempenho`, `ajuste_aprendizado` e `governanca` (identificador, estado e auditoria da peça). Peças bloqueadas voltam na resposta como reprovadas, sem interromper as demais.
 - **Payload Exemplo (JSON):**
 
 ```json
@@ -198,6 +230,7 @@ Embora o projeto utilize uma arquitetura enxuta baseada em microsserviços FastA
   "objetivo": "Conversão e Engajamento",
   "publicoAlvo": "Famílias",
   "mensagemGeral": "Cuide da sua saúde com vantagens exclusivas.",
+  "condicoesOferta": "Válido até 30/11 ou enquanto durarem os estoques.",
   "canais": [
     {
       "idCanal": "instagram",
@@ -222,14 +255,14 @@ Embora o projeto utilize uma arquitetura enxuta baseada em microsserviços FastA
 ### 6. Geração de Imagem com IA
 
 - **URL:** `POST /api/v1/sintese-visual/gerar`
-- **Descrição:** Gera a imagem base do criativo pela API Google Gemini. Use o `prompt_geracao` e a `proporcao` retornados em `sintese_visual` pelo briefing. Retorna `url_imagem` (ex.: `/criativos/criativo_20261026_....png`, servido pelo próprio back-end).
-- **Erros:** `503` quando `GEMINI_API_KEY` não está configurada; `502` quando o provedor falha.
+- **Descrição:** Gera a imagem base de uma peça em rascunho ou em revisão pela API Google Gemini, usando o prompt já auditado. A imagem fica vinculada à peça e entra na trilha de auditoria. Retorna `url_imagem` (ex.: `/criativos/criativo_20261026_....jpg`, servido pelo próprio back-end) e a peça atualizada.
+- **Erros:** `404` para peça inexistente; `409` quando o estado da peça não permite gerar imagem; `503` quando `GEMINI_API_KEY` não está configurada; `502` quando o provedor falha.
 - **Payload Exemplo (JSON):**
 
 ```json
 {
-  "prompt": "Fotografia publicitária profissional para varejo farmacêutico: ...",
-  "proporcao": "9:16"
+  "pecaId": "identificador retornado em governanca.peca_id",
+  "responsavel": "Ana Revisora"
 }
 ```
 
@@ -261,11 +294,41 @@ Embora o projeto utilize uma arquitetura enxuta baseada em microsserviços FastA
 - **URL:** `GET /api/v1/otimizacao/relatorio`
 - **Descrição:** Retorna os ciclos de aprendizado, os totais consolidados, o ranking de canais e formatos, o ranking de mecânicas promocionais e as recomendações.
 
+### 10. Governança das Peças
+
+- **Listar peças:** `GET /api/v1/governanca/pecas?limite=100`
+- **Consultar uma peça e sua trilha:** `GET /api/v1/governanca/pecas/{peca_id}`
+- **Executar uma ação:** `POST /api/v1/governanca/pecas/{peca_id}/acoes`, com `acao` igual a `enviar`, `aprovar`, `reprovar` ou `liberar`. `aprovar` e `reprovar` exigem `motivo`; `imagem_revisada` é obrigatório na aprovação de peça com imagem de IA.
+- **Exportar a arte:** `GET /api/v1/governanca/pecas/{peca_id}/exportar?responsavel=Ana%20Revisora`. Retorna o SVG e registra a exportação.
+- **Erros:** `404` para peça inexistente; `409` para ação não permitida no estado atual; `422` para dados obrigatórios ausentes.
+- **Payload Exemplo da ação (JSON):**
+
+```json
+{
+  "acao": "aprovar",
+  "responsavel": "Ana Revisora",
+  "motivo": "Texto e condições conferidos.",
+  "imagem_revisada": false
+}
+```
+
 > 💡 **Roteiro de demonstração do aprendizado:** envie um briefing → chame `simular-publicacao` (ou registre métricas reais) algumas vezes → consulte o `relatorio` → envie um novo briefing e compare `previsao_desempenho` e `ajuste_aprendizado`. Todos os endpoints podem ser testados pelo Swagger em http://localhost:8000/docs.
 
 ---
 
-## 8. Como Executar o Projeto
+## 8. Testes
+
+Com o ambiente virtual ativo, na pasta `backend`:
+
+```powershell
+python -m unittest discover -s tests -t .
+```
+
+Os testes usam um banco temporário e não chamam a API do Gemini.
+
+---
+
+## 9. Como Executar o Projeto
 
 O projeto tem duas partes que precisam estar rodando ao mesmo tempo:
 
@@ -335,6 +398,7 @@ retail_creative_engine_frontend  | ✓ Ready in ...
 
 - **Estúdio de Criação:** http://localhost:3000
 - **Sala da Assistente:** http://localhost:3000/assistente
+- **Aprovações:** http://localhost:3000/aprovacoes
 - **Documentação da API (Swagger):** http://localhost:8000/docs
 
 #### Comandos úteis

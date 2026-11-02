@@ -2,6 +2,7 @@ import json
 from typing import Any, Dict, List, Optional, Type, TypeVar
 
 from app.core.config import Configuracoes, obter_configuracoes
+from app.core.regras_compliance import auditar_regras, possui_oferta
 from app.models.models import RespostaCompliance, RespostaCopywriting
 
 
@@ -157,45 +158,63 @@ class AgenteDesign:
 
 
 class AgenteCompliance(AgenteGemini):
-    def __init__(self, configuracoes: Optional[Configuracoes] = None) -> None:
-        super().__init__(configuracoes)
-        self.termos_proibidos: List[str] = [
-            "cura", "milagroso", "infalível", "revolucionário", "100% garantido",
-            "sem efeitos colaterais", "elimina qualquer doença",
-        ]
-
     async def auditar_conteudo(
         self,
         titulo: str,
         texto: str,
         chamada: str,
+        destaque: str,
+        condicoes_oferta: str,
         contexto_campanha: Dict[str, Any],
     ) -> Dict[str, Any]:
+        campos = {
+            "Título": titulo,
+            "Texto de apoio": texto,
+            "Chamada para ação": chamada,
+            "Destaque promocional": destaque,
+            "Condições da oferta": condicoes_oferta,
+        }
+        # As regras rodam sempre: a análise da IA só acrescenta apontamentos, nunca os remove.
+        resultado_regras = auditar_regras(campos)
+        violacoes = resultado_regras["bloqueios"]
+        alertas = resultado_regras["alertas"]
+
         instrucao = (
             "Audite este texto publicitário farmacêutico segundo princípios de transparência "
             "e regras da Anvisa. Liste cada risco e retorne JSON estruturado. "
-            f"Título: {titulo}; texto: {texto}; chamada: {chamada}; contexto: {contexto_campanha}"
+            f"Campos: {json.dumps(campos, ensure_ascii=False)}; contexto: {contexto_campanha}"
         )
         resposta = await self.gerar_resposta_estruturada(instrucao, RespostaCompliance)
         if resposta:
-            return resposta.model_dump()
+            apontamentos_ia = [f"Auditoria por IA: {violacao}" for violacao in resposta.violacoes]
+            if resposta.aprovado:
+                alertas = alertas + apontamentos_ia
+            else:
+                violacoes = violacoes + (
+                    apontamentos_ia or ["Auditoria por IA: peça reprovada sem detalhamento do motivo."]
+                )
 
-        conteudo = f"{titulo} {texto} {chamada}".lower()
-        violacoes = [
-            f"Uso do termo vetado pela Anvisa: '{termo}'"
-            for termo in self.termos_proibidos
-            if termo in conteudo
-        ]
-        aprovado = not violacoes
+        transparencia_precos = bool(condicoes_oferta.strip()) or not possui_oferta(campos)
+        if not transparencia_precos:
+            alertas = alertas + ["Oferta sem condições informadas (validade, estoque ou participantes)."]
+
+        sem_bloqueios = not violacoes
+        if not sem_bloqueios:
+            status_regulamentar = "Bloqueado pelo Compliance"
+        elif alertas:
+            status_regulamentar = "Requer Atenção na Revisão Humana"
+        else:
+            status_regulamentar = "Aguardando Revisão Humana"
+
         return {
-            "aprovado": aprovado,
-            "pontuacao_conformidade": 100 if aprovado else max(60, 100 - len(violacoes) * 20),
+            "sem_bloqueios": sem_bloqueios,
+            "pontuacao_conformidade": max(0, 100 - len(violacoes) * 20 - len(alertas) * 5),
             "violacoes": violacoes,
+            "alertas": alertas,
             "auditoria_anvisa": {
-                "sem_promessas_curativas": aprovado,
-                "transparencia_precos_clube": True,
-                "violacoes": violacoes,
+                "sem_promessas_curativas": sem_bloqueios,
+                "transparencia_precos_clube": transparencia_precos,
             },
             "aviso_legal_obrigatorio": "Consulte sempre um farmacêutico ou profissional de saúde habilitado.",
-            "status_regulamentar": "Homologado para Publicação" if aprovado else "Requer Revisão Imediata",
+            "status_regulamentar": status_regulamentar,
         }

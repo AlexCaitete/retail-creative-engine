@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
@@ -22,6 +22,7 @@ class RequisicaoBriefing(BaseModel):
     objetivo: str = Field(..., min_length=2)
     publicoAlvo: str = Field(..., min_length=2)
     mensagemGeral: str = Field(..., min_length=2)
+    condicoesOferta: str = Field(default="", max_length=180)
     canais: List[FormatoCanal] = Field(..., min_length=1)
     modoOperacao: Optional[str] = Field(default="Padrao")
 
@@ -39,7 +40,9 @@ class ConteudoCriativo(BaseModel):
 class ResultadoCampanha(BaseModel):
     status: str
     identificador_sessao: str
+    campanha_id: str
     campanha: str
+    resumo_governanca: Dict[str, Any]
     avaliacao_estrategica: Dict[str, Any]
     analise_comportamental: Dict[str, Any]
     plano_execucao_canais: List[Dict[str, Any]]
@@ -54,8 +57,23 @@ class ResultadoCampanha(BaseModel):
 class RequisicaoSinteseVisual(BaseModel):
     model_config = CONFIGURACAO_ENTRADA
 
-    prompt: str = Field(..., min_length=10)
-    proporcao: str = Field(default="1:1", pattern=r"^(1:1|4:5|9:16)$")
+    peca_id: str = Field(..., min_length=1)
+    responsavel: str = Field(..., min_length=3)
+
+
+class RequisicaoAcaoPeca(BaseModel):
+    model_config = ConfigDict(**CONFIGURACAO_ENTRADA, str_strip_whitespace=True)
+
+    acao: Literal["enviar", "aprovar", "reprovar", "liberar"]
+    responsavel: str = Field(..., min_length=3)
+    motivo: Optional[str] = None
+    imagem_revisada: bool = False
+
+    @model_validator(mode="after")
+    def validar_motivo(self) -> "RequisicaoAcaoPeca":
+        if self.acao in ("aprovar", "reprovar") and len(self.motivo or "") < 5:
+            raise ValueError("Informe o motivo da decisão com pelo menos 5 caracteres.")
+        return self
 
 
 class RequisicaoMetricasPublicacao(BaseModel):
@@ -89,7 +107,4 @@ class RespostaCopywriting(BaseModel):
 
 class RespostaCompliance(BaseModel):
     aprovado: bool
-    pontuacao_conformidade: int = Field(ge=0, le=100)
     violacoes: List[str] = Field(default_factory=list)
-    aviso_legal_obrigatorio: str
-    status_regulamentar: str

@@ -1,20 +1,33 @@
 import asyncio
 from typing import Annotated, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect, status
+from fastapi import (
+    Depends,
+    FastAPI,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.agents.orquestrador import AgenteOrquestrador
 from app.agents.sintese_visual import DIRETORIO_CRIATIVOS
 from app.core.config import Configuracoes, obter_configuracoes
 from app.models.models import (
+    RequisicaoAcaoPeca,
     RequisicaoBriefing,
     RequisicaoMetricasPublicacao,
     RequisicaoSinteseVisual,
     ResultadoCampanha,
 )
 from app.services.chat_servico import ServicoChatAssistente
+from app.services.governanca_servico import ErroGovernanca
 
 
 configuracoes = obter_configuracoes()
@@ -35,7 +48,7 @@ orquestrador_padrao = AgenteOrquestrador(
     identificador_sessao="sessao_global_varejo",
     configuracoes=configuracoes,
 )
-servico_chat_global = ServicoChatAssistente()
+servico_chat_global = ServicoChatAssistente(orquestrador_padrao.governanca)
 DIRETORIO_CRIATIVOS.mkdir(parents=True, exist_ok=True)
 aplicativo.mount("/criativos", StaticFiles(directory=DIRETORIO_CRIATIVOS), name="criativos")
 
@@ -106,6 +119,11 @@ def criar_erro_http(erro: Exception) -> HTTPException:
     return HTTPException(status_code=codigo_http, detail=mensagem)
 
 
+@aplicativo.exception_handler(ErroGovernanca)
+async def tratar_erro_governanca(_requisicao: Request, erro: ErroGovernanca) -> JSONResponse:
+    return JSONResponse(status_code=erro.codigo_http, content={"detail": erro.mensagem})
+
+
 @aplicativo.get("/")
 async def rota_raiz() -> dict[str, str]:
     return {
@@ -139,14 +157,6 @@ async def executar_geracao(
         resultado = await orquestrador.gerar_campanha(requisicao.model_dump())
         return ResultadoCampanha.model_validate(resultado)
     except ValueError as erro_valor:
-        if str(erro_valor).startswith("Falha Crítica de Compliance"):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=(
-                    "Campanha reprovada por diretrizes de saúde. "
-                    f"{erro_valor}"
-                ),
-            ) from erro_valor
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Dados inconsistentes fornecidos no briefing: {erro_valor}",
@@ -199,15 +209,72 @@ async def gerar_imagem_criativo(
     orquestrador: OrquestradorDependencia,
 ) -> dict[str, object]:
     agente = orquestrador.agente_sintese_visual
+    # O prompt vem da peça já auditada, nunca do cliente, e a imagem fica vinculada à revisão humana.
+    dados_imagem = await asyncio.to_thread(orquestrador.governanca.obter_dados_imagem, requisicao.peca_id)
     if not agente.ia_disponivel():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Geração de imagens indisponível: defina GEMINI_API_KEY no arquivo backend/.env.",
         )
     try:
-        return await asyncio.to_thread(agente.renderizar_com_ia, requisicao.prompt, requisicao.proporcao)
+        resultado = await asyncio.to_thread(
+            agente.renderizar_com_ia, dados_imagem["prompt"], dados_imagem["proporcao"]
+        )
     except Exception as erro_geracao:
         raise criar_erro_http(erro_geracao) from erro_geracao
+    peca = await asyncio.to_thread(
+        orquestrador.governanca.registrar_imagem,
+        requisicao.peca_id,
+        resultado["url_imagem"],
+        requisicao.responsavel,
+    )
+    return {**resultado, "peca": peca}
+
+
+@aplicativo.get("/api/v1/governanca/pecas")
+async def listar_pecas_governanca(
+    orquestrador: OrquestradorDependencia,
+    limite: int = Query(default=100, ge=1, le=500),
+) -> list[dict[str, object]]:
+    return await asyncio.to_thread(orquestrador.governanca.listar_pecas, limite)
+
+
+@aplicativo.get("/api/v1/governanca/pecas/{peca_id}")
+async def obter_peca_governanca(
+    peca_id: str,
+    orquestrador: OrquestradorDependencia,
+) -> dict[str, object]:
+    return await asyncio.to_thread(orquestrador.governanca.obter_peca, peca_id)
+
+
+@aplicativo.post("/api/v1/governanca/pecas/{peca_id}/acoes")
+async def aplicar_acao_peca(
+    peca_id: str,
+    requisicao: RequisicaoAcaoPeca,
+    orquestrador: OrquestradorDependencia,
+) -> dict[str, object]:
+    return await asyncio.to_thread(
+        orquestrador.governanca.aplicar_acao,
+        peca_id,
+        requisicao.acao,
+        requisicao.responsavel,
+        requisicao.motivo,
+        requisicao.imagem_revisada,
+    )
+
+
+@aplicativo.get("/api/v1/governanca/pecas/{peca_id}/exportar")
+async def exportar_peca_governanca(
+    peca_id: str,
+    orquestrador: OrquestradorDependencia,
+    responsavel: str = Query(..., min_length=3),
+) -> Response:
+    svg = await asyncio.to_thread(orquestrador.governanca.exportar_peca, peca_id, responsavel.strip())
+    return Response(
+        content=svg,
+        media_type="image/svg+xml",
+        headers={"Content-Disposition": f'attachment; filename="peca_{peca_id[:8]}.svg"'},
+    )
 
 
 @aplicativo.post("/api/v1/otimizacao/metricas", status_code=status.HTTP_201_CREATED)

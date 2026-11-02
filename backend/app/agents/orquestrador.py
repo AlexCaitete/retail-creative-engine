@@ -1,4 +1,5 @@
 import asyncio
+import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -7,6 +8,7 @@ from app.agents.especializados import AgenteCompliance, AgenteCopywriting, Agent
 from app.agents.otimizacao_continua import AgenteOtimizacaoContinua
 from app.agents.sintese_visual import AgenteSinteseVisual
 from app.core.config import Configuracoes, obter_configuracoes
+from app.services.governanca_servico import ServicoGovernanca
 
 
 class AgenteOrquestrador:
@@ -27,6 +29,7 @@ class AgenteOrquestrador:
         self.agente_analise = AgenteAnaliseComportamental()
         self.agente_sintese_visual = AgenteSinteseVisual()
         self.agente_otimizacao = AgenteOtimizacaoContinua()
+        self.governanca = ServicoGovernanca(self.configuracoes.caminho_banco_governanca)
         self.ultimo_resultado: Dict[str, Any] = {}
 
     async def definir_contexto_campanha(self, dados_briefing: Dict[str, Any]) -> Dict[str, Any]:
@@ -35,6 +38,7 @@ class AgenteOrquestrador:
             "objetivo": dados_briefing.get("objetivo", "Conversão e Engajamento"),
             "publico_alvo": dados_briefing.get("publicoAlvo", "Público Geral"),
             "mensagem_geral": dados_briefing.get("mensagemGeral", ""),
+            "condicoes_oferta": dados_briefing.get("condicoesOferta", ""),
             "canais": dados_briefing.get("canais", []),
             "modo_operacao": dados_briefing.get("modoOperacao", "Padrao"),
             "data_registro": datetime.now().isoformat(),
@@ -73,11 +77,13 @@ class AgenteOrquestrador:
         objetivo: str,
         publico_alvo: str,
         mensagem_geral: str,
+        condicoes_oferta: str,
         modo_operacao: str,
     ) -> Dict[str, Any]:
         feedback_atual: List[str] = []
         resultado_copy: Dict[str, Any] = {}
         resultado_compliance: Dict[str, Any] = {}
+        ajuste_aprendizado: Optional[Dict[str, Any]] = None
         tentativas = self.configuracoes.maximo_tentativas_compliance
 
         for tentativa in range(1, tentativas + 1):
@@ -90,13 +96,21 @@ class AgenteOrquestrador:
                 mensagem_geral=mensagem_geral,
                 feedback_compliance=feedback_atual,
             )
+            ajuste_aprendizado = self.agente_otimizacao.sugerir_ajuste_destaque(
+                resultado_copy["destaque_promocional"]
+            )
+            if ajuste_aprendizado:
+                resultado_copy["destaque_promocional"] = ajuste_aprendizado["destaque_aplicado"]
+
             resultado_compliance = await self.agente_compliance.auditar_conteudo(
                 titulo=resultado_copy["titulo_principal"],
                 texto=resultado_copy["texto_apoio"],
                 chamada=resultado_copy["chamada_acao"],
+                destaque=resultado_copy["destaque_promocional"],
+                condicoes_oferta=condicoes_oferta,
                 contexto_campanha=self.contexto_campanha,
             )
-            if resultado_compliance.get("aprovado"):
+            if resultado_compliance["sem_bloqueios"]:
                 break
 
             feedback_atual = resultado_compliance.get("violacoes", [])
@@ -112,19 +126,6 @@ class AgenteOrquestrador:
                 "timestamp": datetime.now().isoformat(),
             })
 
-        if not resultado_compliance.get("aprovado", False):
-            raise ValueError(
-                "Falha Crítica de Compliance: Não foi possível adequar a campanha às normas "
-                f"da Anvisa após {tentativa} tentativas. O briefing contém termos "
-                "fundamentalmente proibidos que requerem revisão humana."
-            )
-
-        ajuste_aprendizado = self.agente_otimizacao.sugerir_ajuste_destaque(
-            resultado_copy["destaque_promocional"]
-        )
-        if ajuste_aprendizado:
-            resultado_copy["destaque_promocional"] = ajuste_aprendizado["destaque_aplicado"]
-
         resultado_design = self.agente_design.definir_diretrizes_visuais(
             canal=canal, formato=formato, modo_operacao=modo_operacao
         )
@@ -133,6 +134,7 @@ class AgenteOrquestrador:
             diretrizes_visuais=resultado_design,
             aviso_legal=resultado_compliance["aviso_legal_obrigatorio"],
             categoria_destaque=categoria_destaque,
+            condicoes_oferta=condicoes_oferta,
         )
         return {
             "formato": formato,
@@ -172,6 +174,7 @@ class AgenteOrquestrador:
                     self.contexto_campanha["objetivo"],
                     self.contexto_campanha["publico_alvo"],
                     self.contexto_campanha["mensagem_geral"],
+                    self.contexto_campanha["condicoes_oferta"],
                     self.contexto_campanha["modo_operacao"],
                 ))
         resultados_formatos = await asyncio.gather(*tarefas)
@@ -192,10 +195,20 @@ class AgenteOrquestrador:
                 "afinidade_publico": self.agente_analise.avaliar_afinidade_canal(nome_canal, segmento),
                 "detalhes_formatos": detalhes,
             })
+        campanha_id = uuid.uuid4().hex
+        self.contexto_campanha["campanha_id"] = campanha_id
+        resumo_governanca = await asyncio.to_thread(
+            self.governanca.registrar_campanha,
+            campanha_id,
+            self.contexto_campanha["nome_campanha"],
+            canais_processados,
+        )
         resultado_orquestracao = {
             "status": "sucesso",
             "identificador_sessao": self.identificador_sessao,
+            "campanha_id": campanha_id,
             "campanha": self.contexto_campanha["nome_campanha"],
+            "resumo_governanca": resumo_governanca,
             "avaliacao_estrategica": avaliacao,
             "analise_comportamental": analise_comportamental,
             "plano_execucao_canais": canais_processados,

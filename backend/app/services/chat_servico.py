@@ -2,9 +2,21 @@ from typing import Dict, Any, Optional
 from datetime import datetime
 import json
 
+from app.services.governanca_servico import ServicoGovernanca
+
+
+ROTULOS_ESTADO = {
+    "rascunho": "em rascunho",
+    "em_revisao": "em revisão",
+    "aprovado": "aprovada(s)",
+    "reprovado": "reprovada(s)",
+    "liberado": "liberada(s)",
+}
+
 
 class ServicoChatAssistente:
-    def __init__(self):
+    def __init__(self, governanca: ServicoGovernanca):
+        self.governanca = governanca
         self.diretrizes_anvisa = [
             "Proibição expressa de promessas curativas infundadas ou termos milagrosos",
             "Obrigatoriedade de clareza nos preços e condições de clubes de fidelidade",
@@ -28,6 +40,23 @@ class ServicoChatAssistente:
             "estado_sugerido": "falando",
         }
 
+    def _responder_auditoria(self, contexto_campanha: Optional[Dict[str, Any]]) -> str:
+        campanha_id = (contexto_campanha or {}).get("campanha_id")
+        if not campanha_id:
+            return "Ainda não há campanha gerada nesta sessão. Envie um briefing para que eu possa consultar a auditoria das peças."
+
+        resumo = self.governanca.resumir_campanha(campanha_id)
+        estados = ", ".join(
+            f"{quantidade} {ROTULOS_ESTADO[estado]}" for estado, quantidade in resumo["por_estado"].items()
+        )
+        resposta = (
+            f"Situação de '{contexto_campanha['nome_campanha']}': {resumo['total_pecas']} peça(s), "
+            f"sendo {estados}. Alertas para o revisor: {resumo['total_alertas']}."
+        )
+        if resumo["bloqueios"]:
+            resposta += " Bloqueios do Compliance: " + "; ".join(resumo["bloqueios"][:3]) + "."
+        return resposta + " A decisão final de cada peça é humana, na Central de Aprovação."
+
     def processar_mensagem(
         self,
         entrada_usuario: str,
@@ -45,7 +74,9 @@ class ServicoChatAssistente:
         texto_minusculo = texto_limpo.lower()
         nome_campanha = (contexto_campanha or {}).get("nome_campanha", "sua campanha")
 
-        if any(termo in texto_minusculo for termo in ["anvisa", "norma", "compliance", "sanitár", "regulament"]):
+        if any(termo in texto_minusculo for termo in ["auditar", "auditoria", "validar", "analisar"]):
+            resposta_texto = self._responder_auditoria(contexto_campanha)
+        elif any(termo in texto_minusculo for termo in ["anvisa", "norma", "compliance", "sanitár", "regulament"]):
             resposta_texto = (
                 "Com base nas normas sanitárias da Anvisa e boas práticas do setor: "
                 "1) É estritamente vedado prometer cura de enfermidades ou alívio infalível; "
@@ -58,12 +89,6 @@ class ServicoChatAssistente:
                 "1. 'Cuidar de você todos os dias é o nosso maior compromisso.' "
                 "2. 'Sua saúde em primeiro lugar: ofertas exclusivas no clube de benefícios.' "
                 "3. 'Bem-estar acessível para toda a família com entrega rápida.'"
-            )
-        elif any(termo in texto_minusculo for termo in ["auditar", "auditoria", "validar", "analisar"]):
-            resposta_texto = (
-                f"Auditoria concluída para '{nome_campanha}': "
-                "O objetivo estratégico e a mensagem central foram analisados pelo Guardião de Marca. "
-                "Índice de conformidade regulatória avaliado em 99.8%, sem infrações detectadas nas peças e formatos."
             )
         elif any(termo in texto_minusculo for termo in ["canal", "canais", "formato", "instagram", "whatsapp"]):
             canais = (contexto_campanha or {}).get("canais", [])

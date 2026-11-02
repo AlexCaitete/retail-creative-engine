@@ -11,3 +11,4 @@ venv/
 .gitignore
 chroma_data/
 criativos_gerados/
+dados/

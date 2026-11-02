@@ -116,7 +116,7 @@ export const AssistenteExecutivo: React.FC = () => {
           "Sugestão de Headline: 'Cuidar de você é o nosso compromisso: descontos imperdíveis no Clube de Benefícios'. Totalmente em conformidade com as regras sanitárias.";
       } else if (t.includes("auditar") || t.includes("campanha")) {
         resposta =
-          "Campanha pré-qualificada com 99.8% de aderência ao Guardião de Marca e sem pendências regulatórias detectadas.";
+          "Estou sem conexão com o servidor e não consigo consultar a auditoria agora. Verifique as peças na Central de Aprovação.";
       } else {
         resposta =
           `Entendido! Registrei sua instrução sobre "${pergunta}". O ecossistema está operando para garantir o melhor ROI e governança.`;

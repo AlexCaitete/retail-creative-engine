@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -14,6 +15,10 @@ class Configuracoes(BaseSettings):
     ambiente: str = Field(default="desenvolvimento", validation_alias="AMBIENTE")
     maximo_tentativas_compliance: int = Field(
         default=3, ge=1, le=5, validation_alias="MAXIMO_TENTATIVAS_COMPLIANCE"
+    )
+    caminho_banco_governanca: str = Field(
+        default=str(Path(__file__).resolve().parent.parent.parent / "dados" / "governanca.db"),
+        validation_alias="CAMINHO_BANCO_GOVERNANCA",
     )
     origens_cors: list[str] = Field(
         default_factory=lambda: ["http://localhost:3000", "http://127.0.0.1:3000"],
