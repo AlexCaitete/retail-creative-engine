@@ -1,5 +1,13 @@
 import asyncio
+import logging
+import sys
+from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Annotated, Optional
+
+_DIRETORIO_BACKEND = str(Path(__file__).resolve().parent.parent)
+if _DIRETORIO_BACKEND not in sys.path:
+    sys.path.insert(0, _DIRETORIO_BACKEND)
 
 from fastapi import (
     Depends,
@@ -18,37 +26,77 @@ from fastapi.staticfiles import StaticFiles
 
 from app.agents.orquestrador import AgenteOrquestrador
 from app.agents.sintese_visual import DIRETORIO_CRIATIVOS
-from app.core.config import Configuracoes, obter_configuracoes
+from app.core.config import obter_configuracoes
+from app.core.mcp_protocol import obter_especificacao_mcp
 from app.models.models import (
     RequisicaoAcaoPeca,
+    RequisicaoAtualizarNorma,
     RequisicaoBriefing,
+    RequisicaoConsultaVetorial,
+    RequisicaoCriarNorma,
     RequisicaoMetricasPublicacao,
     RequisicaoSinteseVisual,
     ResultadoCampanha,
 )
+from app.services.banco_vetorial import BancoVetorialNormas, obter_banco_vetorial
 from app.services.chat_servico import ServicoChatAssistente
 from app.services.governanca_servico import ErroGovernanca
 
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+)
+logger = logging.getLogger("retail_engine.api")
+
 configuracoes = obter_configuracoes()
 aplicativo = FastAPI(
-    title="Retail Creative Engine - API",
-    description="API de criação e governança para campanhas do varejo farmacêutico.",
-    version="2.0.0",
+    title="Retail Engine Creative - API",
+    description=(
+        "Plataforma Multi-Agentes orquestrada via Model Context Protocol (MCP) "
+        "com Banco de Dados Vetorial para criação e governança sanitária (ANVISA) no varejo farmacêutico."
+    ),
+    version="2.1.0",
 )
+app = aplicativo
+
+
+@aplicativo.middleware("http")
+async def adicionar_cabecalhos_seguranca(
+    requisicao: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
+    # Ignora requisições de preflight do CORS
+    if requisicao.method == "OPTIONS":
+        return await call_next(requisicao)
+
+    resposta: Response = await call_next(requisicao)
+    resposta.headers["X-Content-Type-Options"] = "nosniff"
+    resposta.headers["X-Frame-Options"] = "DENY"
+    resposta.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return resposta
+
+
+# Configuração global permissiva de CORS para desenvolvimento local
 aplicativo.add_middleware(
     CORSMiddleware,
-    allow_origins=configuracoes.origens_cors,
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+
+banco_vetorial_padrao = obter_banco_vetorial()
 orquestrador_padrao = AgenteOrquestrador(
     identificador_sessao="sessao_global_varejo",
     configuracoes=configuracoes,
+    banco_vetorial=banco_vetorial_padrao,
 )
-servico_chat_global = ServicoChatAssistente(orquestrador_padrao.governanca)
+servico_chat_global = ServicoChatAssistente(
+    governanca=orquestrador_padrao.governanca,
+    banco_vetorial=banco_vetorial_padrao,
+)
 DIRETORIO_CRIATIVOS.mkdir(parents=True, exist_ok=True)
 aplicativo.mount("/criativos", StaticFiles(directory=DIRETORIO_CRIATIVOS), name="criativos")
 
@@ -63,6 +111,7 @@ def obter_servico_chat() -> ServicoChatAssistente:
 
 OrquestradorDependencia = Annotated[AgenteOrquestrador, Depends(obter_orquestrador)]
 ServicoChatDependencia = Annotated[ServicoChatAssistente, Depends(obter_servico_chat)]
+BancoVetorialDependencia = Annotated[BancoVetorialNormas, Depends(obter_banco_vetorial)]
 
 
 def extrair_codigo_erro(erro: Exception) -> Optional[int]:
@@ -93,28 +142,26 @@ def mapear_falha_ia(erro: Exception) -> tuple[int, str]:
     if codigo_erro == 429:
         return (
             status.HTTP_429_TOO_MANY_REQUESTS,
-            "⚠️ Limite diário da Inteligência Artificial atingido. Como estamos no plano gratuito, "
-            "por favor, utilize outra chave de acesso ou aguarde o ciclo de renovação.",
+            "Erro: Limite de requisições da IA atingido. Solução: Aguarde alguns instantes para renovação da cota ou altere a GEMINI_API_KEY no arquivo .env.",
         )
     if codigo_erro in (401, 403):
         return (
             status.HTTP_502_BAD_GATEWAY,
-            "🔒 Falha de autenticação. A chave de acesso do Gemini configurada no servidor é inválida ou expirou.",
+            "Erro: Falha de autenticação na API do Gemini. Solução: Verifique e informe uma GEMINI_API_KEY válida no arquivo backend/.env.",
         )
     if codigo_erro in (500, 503) or isinstance(erro, (TimeoutError, asyncio.TimeoutError, ConnectionError)):
         return (
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            "⏳ Os servidores da Inteligência Artificial estão sobrecarregados no momento. "
-            "Aguarde alguns instantes e tente novamente.",
+            "Erro: Servidor da IA indisponível ou instável. Solução: Tente novamente em alguns segundos ou ative o 'Modo Demonstração' no formulário.",
         )
     return (
         status.HTTP_502_BAD_GATEWAY,
-        "Não foi possível concluir a comunicação com a Inteligência Artificial. "
-        "Tente novamente em alguns instantes.",
+        f"Erro: Falha na orquestração com a IA ({type(erro).__name__}). Solução: Revise o conteúdo do briefing ou tente novamente.",
     )
 
 
 def criar_erro_http(erro: Exception) -> HTTPException:
+    logger.error("Erro na comunicação com provedor de IA: %s", erro)
     codigo_http, mensagem = mapear_falha_ia(erro)
     return HTTPException(status_code=codigo_http, detail=mensagem)
 
@@ -127,10 +174,11 @@ async def tratar_erro_governanca(_requisicao: Request, erro: ErroGovernanca) -> 
 @aplicativo.get("/")
 async def rota_raiz() -> dict[str, str]:
     return {
-        "sistema": "Retail Creative Engine",
+        "sistema": "Retail Engine Creative",
+        "protocolo": "Model Context Protocol (MCP)",
         "status": "operacional",
-        "versao": "2.0.0",
-        "mensagem": "Servidor FastAPI ativo e conectado ao ecossistema de criação.",
+        "versao": "2.1.0",
+        "mensagem": "Servidor FastAPI ativo e conectado ao ecossistema Multi-Agentes e Banco Vetorial.",
     }
 
 
@@ -140,13 +188,111 @@ async def verificar_saude() -> dict[str, str]:
 
 
 @aplicativo.get("/status-orquestrador")
-async def obter_status_orquestrador(orquestrador: OrquestradorDependencia) -> dict[str, object]:
+async def obter_status_orquestrador(
+    orquestrador: OrquestradorDependencia,
+    banco_vetorial: BancoVetorialDependencia,
+) -> dict[str, object]:
     contexto = await orquestrador.obter_contexto()
     return {
         "status_operacional": orquestrador.status_operacional,
         "identificador_sessao": orquestrador.identificador_sessao,
+        "protocolo": "Model Context Protocol (MCP)",
         "contexto_carregado": bool(contexto),
+        "documentos_banco_vetorial": len(banco_vetorial.listar_documentos()),
     }
+
+
+@aplicativo.get("/api/v1/mcp/status")
+async def status_protocolo_mcp() -> dict[str, object]:
+    return obter_especificacao_mcp(configuracoes.nome_servidor_mcp)
+
+
+# =========================================================================
+# Rotas do Banco de Dados Vetorial (Normas ANVISA, Preços e Manual da Marca)
+# =========================================================================
+
+
+@aplicativo.get("/api/v1/normas")
+async def listar_normas_vetoriais(
+    banco_vetorial: BancoVetorialDependencia,
+) -> dict[str, object]:
+    documentos = await asyncio.to_thread(banco_vetorial.listar_documentos)
+    return {
+        "total": len(documentos),
+        "documentos": documentos,
+    }
+
+
+@aplicativo.post("/api/v1/normas", status_code=status.HTTP_201_CREATED)
+async def adicionar_norma_vetorial(
+    requisicao: RequisicaoCriarNorma,
+    banco_vetorial: BancoVetorialDependencia,
+) -> dict[str, object]:
+    documento = await asyncio.to_thread(
+        banco_vetorial.adicionar_documento,
+        requisicao.nome,
+        requisicao.categoria,
+        requisicao.resumo_regra,
+        requisicao.tamanho,
+        requisicao.termos_proibidos,
+    )
+    return {"status": "indexado", "documento": documento}
+
+
+@aplicativo.put("/api/v1/normas/{doc_id}")
+async def atualizar_norma_vetorial(
+    doc_id: str,
+    requisicao: RequisicaoAtualizarNorma,
+    banco_vetorial: BancoVetorialDependencia,
+) -> dict[str, object]:
+    atualizado = await asyncio.to_thread(
+        banco_vetorial.atualizar_documento,
+        doc_id,
+        requisicao.nome,
+        requisicao.categoria,
+        requisicao.resumo_regra,
+    )
+    if not atualizado:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Erro: Documento '{doc_id}' não localizado no Banco Vetorial. Solução: Verifique a lista de documentos ativos antes de atualizar.",
+        )
+    return {"status": "atualizado", "documento": atualizado}
+
+
+@aplicativo.delete("/api/v1/normas/{doc_id}")
+async def remover_norma_vetorial(
+    doc_id: str,
+    banco_vetorial: BancoVetorialDependencia,
+) -> dict[str, object]:
+    removido = await asyncio.to_thread(banco_vetorial.remover_documento, doc_id)
+    if not removido:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Erro: Documento '{doc_id}' não localizado para exclusão. Solução: Atualize a página e verifique se o item ainda existe.",
+        )
+    return {"status": "removido", "id": doc_id}
+
+
+@aplicativo.post("/api/v1/normas/consultar")
+async def consultar_normas_vetoriais(
+    requisicao: RequisicaoConsultaVetorial,
+    banco_vetorial: BancoVetorialDependencia,
+) -> dict[str, object]:
+    resultados = await asyncio.to_thread(
+        banco_vetorial.consultar_similaridade,
+        requisicao.consulta,
+        requisicao.limite,
+    )
+    return {
+        "consulta": requisicao.consulta,
+        "resultados": resultados,
+    }
+
+
+# =========================================================================
+# Rotas de Orquestração de Campanhas e Agentes Especialistas
+# =========================================================================
 
 
 async def executar_geracao(
@@ -157,9 +303,18 @@ async def executar_geracao(
         resultado = await orquestrador.gerar_campanha(requisicao.model_dump())
         return ResultadoCampanha.model_validate(resultado)
     except ValueError as erro_valor:
+        texto_erro = str(erro_valor)
+        if texto_erro.startswith("Falha Crítica de Compliance"):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=(
+                    f"Erro: {texto_erro}. "
+                    "Solução: Remova promessas de cura, termos de emagrecimento rápido ou menção a tarja preta do briefing."
+                ),
+            ) from erro_valor
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Dados inconsistentes fornecidos no briefing: {erro_valor}",
+            detail=f"Erro: Dados inválidos no briefing ({texto_erro}). Solução: Preencha todos os campos obrigatórios corretamente.",
         ) from erro_valor
     except Exception as erro_inesperado:
         raise criar_erro_http(erro_inesperado) from erro_inesperado
@@ -214,7 +369,7 @@ async def gerar_imagem_criativo(
     if not agente.ia_disponivel():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Geração de imagens indisponível: defina GEMINI_API_KEY no arquivo backend/.env.",
+            detail="Erro: Geração de imagens via IA indisponível. Solução: Configure uma GEMINI_API_KEY válida em backend/.env ou utilize o modo mock.",
         )
     try:
         resultado = await asyncio.to_thread(
@@ -318,10 +473,11 @@ async def websocket_assistente_executivo(
     except WebSocketDisconnect:
         return
     except Exception as erro_conexao:
+        logger.exception("Falha na sessão WebSocket da Assistente Executiva: %s", erro_conexao)
         try:
             await conexao.send_json({
                 "autor": "ia",
-                "texto": f"Ocorreu uma inconsistência no fluxo de comunicação: {erro_conexao}",
+                "texto": "Erro: Instabilidade temporária no canal WebSocket. Solução: Envie sua mensagem novamente ou atualize a página.",
                 "tipo": "erro",
                 "status": "erro",
             })

@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-import Image from "next/image";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { Cabecalho } from "@/components/Header";
 import {
@@ -19,6 +18,8 @@ import {
   ExternalLink,
 } from "lucide-react";
 
+type EstadoAvatar = "espera" | "ouvindo" | "pensando" | "falando";
+
 interface MensagemChat {
   id: string;
   autor: "ia" | "usuario";
@@ -26,13 +27,21 @@ interface MensagemChat {
   timestamp: string;
 }
 
+const ROTULOS_ESTADO_AVATAR: Record<EstadoAvatar, string> = {
+  espera: "Online • Em espera",
+  ouvindo: "Ouvindo comando de voz...",
+  pensando: "Consultando normas e pensando...",
+  falando: "Respondendo ao executivo...",
+};
+
 export default function PaginaAssistenteExecutiva() {
+  const [estadoAvatar, setEstadoAvatar] = useState<EstadoAvatar>("espera");
   const [mensagens, definirMensagens] = useState<MensagemChat[]>([
     {
       id: "1",
       autor: "ia",
       texto:
-        "Olá! Sou sua Assistente Executiva de IA para o varejo farmacêutico. Estou conectada ao Guardião de Compliance e aos dados de campanhas. Como posso orientar sua tomada de decisão ou auditoria hoje?",
+        "Olá! Sou sua Assistente Executiva no Retail Engine Creative. Estou conectada às normas regulatórias e aos dados de campanha. Como posso orientar sua decisão ou auditoria hoje?",
       timestamp: "Agora",
     },
   ]);
@@ -44,6 +53,40 @@ export default function PaginaAssistenteExecutiva() {
 
   const fimMensagensRef = useRef<HTMLDivElement | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
+  const temporizadorFalaRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const temporizadorVozRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const temporizadorPensandoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const limparTemporizadoresAvatar = useCallback(() => {
+    if (temporizadorFalaRef.current) {
+      clearTimeout(temporizadorFalaRef.current);
+      temporizadorFalaRef.current = null;
+    }
+    if (temporizadorVozRef.current) {
+      clearTimeout(temporizadorVozRef.current);
+      temporizadorVozRef.current = null;
+    }
+    if (temporizadorPensandoRef.current) {
+      clearTimeout(temporizadorPensandoRef.current);
+      temporizadorPensandoRef.current = null;
+    }
+  }, []);
+
+  const ativarEstadoFalando = useCallback(
+    (textoResposta: string) => {
+      if (temporizadorFalaRef.current) {
+        clearTimeout(temporizadorFalaRef.current);
+      }
+      setEstadoAvatar("falando");
+
+      const duracaoFalaMs = Math.min(Math.max(textoResposta.length * 35, 3800), 6500);
+      temporizadorFalaRef.current = setTimeout(() => {
+        setEstadoAvatar("espera");
+        temporizadorFalaRef.current = null;
+      }, duracaoFalaMs);
+    },
+    []
+  );
 
   useEffect(() => {
     fimMensagensRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -73,13 +116,17 @@ export default function PaginaAssistenteExecutiva() {
                 id: dados.id || String(Date.now()),
                 autor: "ia",
                 texto: dados.texto,
-                timestamp: dados.timestamp || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                timestamp:
+                  dados.timestamp ||
+                  new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
               },
             ]);
             definirProcessando(false);
+            ativarEstadoFalando(String(dados.texto));
           }
         } catch {
           definirProcessando(false);
+          setEstadoAvatar("espera");
         }
       };
 
@@ -97,240 +144,312 @@ export default function PaginaAssistenteExecutiva() {
     }
 
     return () => {
+      limparTemporizadoresAvatar();
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.close();
       }
     };
-  }, []);
+  }, [ativarEstadoFalando, limparTemporizadoresAvatar]);
 
-  const responderLocalmente = (pergunta: string) => {
-    definirProcessando(true);
-    const termo = pergunta.toLowerCase();
+  const responderLocalmente = useCallback(
+    (pergunta: string) => {
+      definirProcessando(true);
+      setEstadoAvatar("pensando");
+      const termo = pergunta.toLowerCase();
 
-    setTimeout(() => {
-      let resposta = "";
-
-      if (termo.includes("anvisa") || termo.includes("regra") || termo.includes("compliance")) {
-        resposta =
-          "Auditoria Regulatória Anvisa: Para produtos farmacêuticos e dermocosméticos, é proibido veicular promessas curativas infundadas ou termos como 'cura garantida'. As campanhas devem sempre destacar o preço real do Clube de Fidelidade e orientar a consulta a um profissional de saúde habilitado.";
-      } else if (termo.includes("desempenho") || termo.includes("ontem") || termo.includes("resultado")) {
-        resposta =
-          "Desempenho da Campanha Anterior (Dados Sintéticos): Atingimos 3.92% de taxa de cliques (CTR) e um ROI simulado de 4.8x. O formato Stories no Instagram e Status no WhatsApp apresentaram 34% mais conversão em compras na loja física.";
-      } else if (termo.includes("headline") || termo.includes("título") || termo.includes("beleza")) {
-        resposta =
-          "Aqui estão 3 opções de headlines com alto índice de atração e conformidade: 1) 'Sua pele bem cuidada todos os dias com descontos exclusivos no Clube'; 2) 'Renove sua rotina de autocuidado: dermocosméticos selecionados com até 40% OFF'; 3) 'Cuidado e bem-estar para toda a sua família na loja e no app'.";
-      } else if (termo.includes("canal") || termo.includes("roi") || termo.includes("whatsapp")) {
-        resposta =
-          "Análise Multicanal: O WhatsApp Empresas continua sendo o canal mais eficiente para disparo de ofertas de proximidade (tempo médio de resposta de 4 minutos). Para construção de marca e lembrança, recomendamos o feed do Instagram e carrosséis promocionais no Facebook.";
-      } else {
-        resposta =
-          `Compreendido! Analisei sua solicitação sobre "${pergunta}". O ecossistema inteligente de governança registrou a diretriz e os agentes criativos estão alinhados para maximizar a conversão respeitando 100% das normas sanitárias.`;
+      if (temporizadorPensandoRef.current) {
+        clearTimeout(temporizadorPensandoRef.current);
       }
 
-      definirMensagens((ant) => [
-        ...ant,
-        {
-          id: String(Date.now()),
-          autor: "ia",
-          texto: resposta,
-          timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        },
-      ]);
-      definirProcessando(false);
-    }, 900);
-  };
+      temporizadorPensandoRef.current = setTimeout(() => {
+        let resposta = "";
 
-  const enviarMensagem = (textoParaEnviar?: string) => {
-    const texto = (textoParaEnviar || entradaTexto).trim();
-    if (!texto || processando) return;
+        if (termo.includes("anvisa") || termo.includes("regra") || termo.includes("compliance")) {
+          resposta =
+            "Auditoria Regulatória Anvisa: Para produtos e dermocosméticos, é proibido veicular promessas curativas infundadas ou termos como 'cura garantida'. As campanhas devem sempre destacar o preço real do Clube e orientar a consulta a um profissional habilitado.";
+        } else if (
+          termo.includes("desempenho") ||
+          termo.includes("ontem") ||
+          termo.includes("resultado")
+        ) {
+          resposta =
+            "Desempenho da Campanha: Atingimos 3.92% de taxa de cliques (CTR) e um ROI estimado de 4.8x. O formato Stories e Status no WhatsApp apresentaram 34% mais conversão em compras.";
+        } else if (
+          termo.includes("headline") ||
+          termo.includes("título") ||
+          termo.includes("beleza")
+        ) {
+          resposta =
+            "Aqui estão 3 opções de headlines com alto índice de atração e conformidade: 1) 'Sua pele bem cuidada todos os dias com descontos exclusivos no Clube'; 2) 'Renove sua rotina de autocuidado com até 40% OFF'; 3) 'Cuidado e bem-estar para toda a sua família na loja e no app'.";
+        } else if (termo.includes("canal") || termo.includes("roi") || termo.includes("whatsapp")) {
+          resposta =
+            "Análise Multicanal: O WhatsApp continua sendo o canal mais eficiente para disparo de ofertas diretas. Para construção de marca e lembrança, recomendamos o feed do Instagram e banners no E-commerce.";
+        } else {
+          resposta = `Compreendido! Analisei sua solicitação sobre "${pergunta}". O ecossistema inteligente de governança registrou a diretriz e os agentes estão alinhados para maximizar a conversão respeitando as normas.`;
+        }
 
-    const novaMsg: MensagemChat = {
-      id: String(Date.now()),
-      autor: "usuario",
-      texto,
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    };
+        definirMensagens((ant) => [
+          ...ant,
+          {
+            id: String(Date.now()),
+            autor: "ia",
+            texto: resposta,
+            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          },
+        ]);
+        definirProcessando(false);
+        ativarEstadoFalando(resposta);
+      }, 1600);
+    },
+    [ativarEstadoFalando]
+  );
 
-    definirMensagens((ant) => [...ant, novaMsg]);
-    definirEntradaTexto("");
-    definirProcessando(true);
+  const enviarMensagem = useCallback(
+    (textoParaEnviar?: string) => {
+      const texto = (textoParaEnviar || entradaTexto).trim();
+      if (!texto || processando) return;
 
-    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-      try {
-        socketRef.current.send(JSON.stringify({ texto }));
-      } catch {
+      limparTemporizadoresAvatar();
+      definirOuvindo(false);
+
+      const novaMsg: MensagemChat = {
+        id: String(Date.now()),
+        autor: "usuario",
+        texto,
+        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      };
+
+      definirMensagens((ant) => [...ant, novaMsg]);
+      definirEntradaTexto("");
+      definirProcessando(true);
+      setEstadoAvatar("pensando");
+
+      if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+        try {
+          socketRef.current.send(JSON.stringify({ texto }));
+        } catch {
+          responderLocalmente(texto);
+        }
+      } else {
         responderLocalmente(texto);
       }
+    },
+    [entradaTexto, limparTemporizadoresAvatar, processando, responderLocalmente]
+  );
+
+  const alternarComandoDeVoz = () => {
+    if (processando) return;
+
+    if (!ouvindo) {
+      limparTemporizadoresAvatar();
+      definirOuvindo(true);
+      setEstadoAvatar("ouvindo");
+
+      temporizadorVozRef.current = setTimeout(() => {
+        definirOuvindo(false);
+        enviarMensagem("Auditar conformidade e sugerir melhorias para a campanha atual.");
+      }, 3500);
     } else {
-      responderLocalmente(texto);
+      limparTemporizadoresAvatar();
+      definirOuvindo(false);
+      enviarMensagem("Auditar conformidade e sugerir melhorias para a campanha atual.");
     }
   };
 
   const sugestoesRapidas = [
-    "Como está o desempenho da campanha de ontem?",
+    "Como está o desempenho da campanha?",
     "Resuma as regras da Anvisa para esta categoria",
     "Sugira headlines para o Festival de Beleza",
-    "Quais canais têm o melhor ROI no varejo?",
+    "Quais canais têm o melhor ROI?",
   ];
 
   return (
-    <div className="min-h-screen bg-[#08172E] text-[#F1F5F9]">
+    <div className="relative min-h-screen bg-transparent text-slate-900 flex-1">
       <Cabecalho conectado={statusConexao === "conectado"} />
 
-      <main className="mx-auto max-w-7xl px-6 py-8 sm:px-8">
-        <div className="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-[#18375E] pb-5">
+      <main
+        id="conteudo-principal"
+        className="relative z-10 mx-auto max-w-7xl px-6 py-8 sm:px-8"
+      >
+        <div className="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200/80 pb-5">
           <div>
-            <div className="flex items-center gap-2.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#C5111E]" />
-              <span className="text-xs font-bold uppercase tracking-wider text-[#E83D48]">
-                Sala de Decisão Executiva • Inteligência Artificial
+            <div className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
+              <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-blue-700">
+                Assistente Executiva • Retail Engine Creative
               </span>
             </div>
-            <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold text-white">
-              Assistente Executiva de Criação & Governança
+            <h1 className="mt-1 text-2xl sm:text-3xl font-black text-slate-900">
+              Tomada de Decisão & Consultoria de Compliance
             </h1>
-            <p className="text-sm text-slate-300">
-              Interação em tempo real para auditoria de campanhas, sugestão de headlines e consultoria regulatória
+            <p className="text-base text-slate-600">
+              Interação em tempo real para auditoria de campanhas, sugestão de headlines e conformidade sanitária.
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="flex items-center gap-2 rounded-xl border border-[#18375E] bg-[#0A1B33] px-4 py-2 text-xs font-bold text-slate-200 transition hover:border-[#C5111E] hover:text-white"
+              className="flex items-center gap-2 rounded-xl border border-white/70 bg-white/80 backdrop-blur-md px-4 py-2 text-sm font-bold text-slate-700 hover:border-blue-500 hover:text-blue-600 transition shadow-xs"
             >
               <span>Voltar ao Estúdio</span>
-              <ExternalLink className="h-3.5 w-3.5 text-[#E83D48]" />
+              <ExternalLink className="h-4 w-4 text-blue-600" />
             </Link>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <aside className="lg:col-span-5 space-y-6">
-            <div className="relative overflow-hidden rounded-3xl border border-[#18375E] bg-[#0D213A]/95 p-6 shadow-2xl backdrop-blur-md">
-              <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-[#C5111E]/15 blur-2xl" />
-
-              <div className="relative z-10 flex flex-col items-center text-center">
-                <div className="relative mb-5 h-56 w-56 overflow-hidden rounded-3xl border-2 border-[#18375E] shadow-2xl shadow-[#C5111E]/20 ring-4 ring-white/5 transition-all duration-300 hover:border-[#C5111E]">
-                  <Image
-                    src="/avatar_assistente.jpg"
-                    alt="Assistente Executiva de IA"
-                    fill
-                    sizes="(max-width: 768px) 224px, 224px"
-                    priority
-                    className="object-cover"
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
+          {/* Coluna do Avatar da Sofia (Transparente, sem "caixa" fechada) */}
+          <aside className="lg:col-span-5 flex flex-col items-center space-y-6 bg-transparent">
+            <div className="relative z-10 flex w-full flex-col items-center text-center pt-2 bg-transparent">
+              {/* Contentor Circular Livre com Realce Tecnológico */}
+              <div className="relative flex flex-col items-center justify-center mb-4 bg-transparent">
+                <div className="relative flex items-center justify-center w-64 h-64 mx-auto">
+                  {/* Anel Exterior Tecnológico com Pulso Suave */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none select-none absolute inset-0 rounded-full ring-2 ring-blue-400/30 ring-offset-4 ring-offset-transparent animate-pulse"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#08172E]/80 via-transparent to-transparent" />
 
-                  <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-[#061226]/90 px-3 py-1 text-xs font-bold text-emerald-400 border border-emerald-500/30 backdrop-blur-md shadow-xs">
-                    <span className="relative flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                    </span>
-                    Online • Pronta para reunião
+                  {/* Contentor Circular com Fundo Escuro Corporativo e Máscara */}
+                  <div className="relative w-64 h-64 rounded-full overflow-hidden bg-gradient-to-b from-slate-900 via-slate-800 to-blue-950 border-2 border-blue-500/30 shadow-[0_0_25px_rgba(59,130,246,0.3)] ring-2 ring-blue-400/20 ring-offset-4 ring-offset-transparent">
+                    <video
+                      key={estadoAvatar}
+                      src={`/${estadoAvatar}.mp4`}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      className="w-full h-full object-cover scale-110 mix-blend-screen [mix-blend-mode:screen] contrast-125 brightness-110 pointer-events-none select-none transition-all duration-300"
+                    />
+                  </div>
+                </div>
+
+                {/* Badge Online / Estado Reativo Interativa (Acima do vídeo, clicável) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!processando && !ouvindo) {
+                      setEstadoAvatar("espera");
+                    }
+                  }}
+                  title="Status atual da Sofia Mendes"
+                  className="relative z-20 -mt-4 inline-flex items-center gap-2 rounded-full bg-white/95 backdrop-blur-md px-4 py-1.5 text-xs font-bold text-emerald-700 border border-emerald-200 shadow-lg hover:scale-105 transition cursor-pointer"
+                >
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span
+                      className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                        ouvindo
+                          ? "bg-rose-400"
+                          : processando
+                          ? "bg-amber-400"
+                          : "bg-emerald-400"
+                      }`}
+                    />
+                    <span
+                      className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                        ouvindo
+                          ? "bg-rose-500"
+                          : processando
+                          ? "bg-amber-500"
+                          : "bg-emerald-500"
+                      }`}
+                    />
+                  </span>
+                  <span>{ROTULOS_ESTADO_AVATAR[estadoAvatar]}</span>
+                </button>
+              </div>
+
+              {/* Identificação da Sofia */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-center gap-2">
+                  <h2 className="text-2xl font-black text-slate-900">
+                    Sofia Mendes
+                  </h2>
+                  <span className="rounded-md bg-blue-50/90 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-blue-700 ring-1 ring-blue-600/30">
+                    IA Executiva
                   </span>
                 </div>
+                <p className="text-sm font-medium text-slate-600">
+                  Especialista em Marketing Varejista, Governança & IA
+                </p>
+              </div>
 
-                <div className="space-y-1">
-                  <div className="flex items-center justify-center gap-2">
-                    <h2 className="text-xl font-black text-white tracking-wide">
-                      Sofia Mendes
-                    </h2>
-                    <span className="rounded-md bg-[#C5111E]/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#E83D48] ring-1 ring-[#C5111E]/40">
-                      IA Executiva
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-300">
-                    Especialista em Marketing Farmacêutico, Governança & IA Generativa
-                  </p>
-                </div>
+              {/* Controles de Voz e Áudio */}
+              <div className="relative z-20 mt-5 flex w-full max-w-sm items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={alternarComandoDeVoz}
+                  disabled={processando}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-2xl py-3.5 px-5 text-sm font-bold text-white transition shadow-lg cursor-pointer disabled:opacity-50 ${
+                    ouvindo
+                      ? "bg-rose-600 ring-4 ring-rose-300/60 animate-pulse"
+                      : "bg-blue-600 hover:bg-blue-700"
+                  }`}
+                >
+                  {ouvindo ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
+                  <span>{ouvindo ? "Ouvindo... (Clique p/ Enviar)" : "Comando de Voz"}</span>
+                </button>
 
-                <div className="mt-5 flex items-center justify-center gap-1 h-6">
-                  {[...Array(9)].map((_, i) => (
-                    <span
-                      key={i}
-                      className={`w-1 rounded-full bg-[#E83D48] transition-all duration-200 ${
-                        processando
-                          ? "animate-bounce"
-                          : i % 2 === 0
-                          ? "h-2 bg-[#18375E]"
-                          : "h-3 bg-[#E83D48]/50"
-                      }`}
-                      style={{
-                        animationDelay: `${i * 90}ms`,
-                        height: processando ? `${Math.max(8, (i % 5) * 6 + 10)}px` : undefined,
-                      }}
-                    />
-                  ))}
-                </div>
-
-                <div className="mt-6 flex w-full items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      definirOuvindo(!ouvindo);
-                      if (!ouvindo) {
-                        enviarMensagem("Auditar conformidade e sugerir melhorias para a campanha atual.");
-                      }
-                    }}
-                    className={`flex flex-1 items-center justify-center gap-2 rounded-2xl py-3 px-4 text-xs font-bold text-white transition-all shadow-md ${
-                      ouvindo
-                        ? "bg-[#C5111E] ring-2 ring-[#E83D48]/50 animate-pulse"
-                        : "border border-[#18375E] bg-[#08172E] hover:border-[#C5111E] hover:bg-[#102747]"
-                    }`}
-                  >
-                    {ouvindo ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
-                    <span>{ouvindo ? "Ouvindo Executivo..." : "Comando de Voz"}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => definirAudioAtivo(!audioAtivo)}
-                    title={audioAtivo ? "Silenciar áudio" : "Ativar áudio"}
-                    className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#18375E] bg-[#08172E] text-slate-300 transition hover:border-[#C5111E] hover:text-white"
-                  >
-                    {audioAtivo ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-rose-400" />}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => definirAudioAtivo(!audioAtivo)}
+                  title={audioAtivo ? "Silenciar áudio" : "Ativar áudio"}
+                  className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/80 bg-white/85 backdrop-blur-md text-slate-700 hover:text-blue-600 shadow-md transition cursor-pointer"
+                >
+                  {audioAtivo ? (
+                    <Volume2 className="h-5 w-5" />
+                  ) : (
+                    <VolumeX className="h-5 w-5 text-rose-500" />
+                  )}
+                </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3.5">
-              <div className="rounded-2xl border border-[#18375E] bg-[#0D213A]/80 p-4">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
-                  <ShieldCheck className="h-4 w-4 text-emerald-400" />
+            {/* Cards de Indicadores Executivos */}
+            <div className="relative z-20 grid w-full grid-cols-2 gap-3.5 pt-2">
+              <div className="rounded-2xl border border-white/70 bg-white/75 backdrop-blur-xl p-4 shadow-lg">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
                   <span>Compliance</span>
                 </div>
-                <p className="mt-2 text-2xl font-black text-emerald-400 font-mono">99.8%</p>
-                <span className="text-[11px] text-slate-400">Diretrizes da Anvisa</span>
+                <p className="mt-2 text-2xl font-black text-emerald-700 font-mono">99.8%</p>
+                <span className="text-xs text-slate-500">Normas vigentes</span>
               </div>
 
-              <div className="rounded-2xl border border-[#18375E] bg-[#0D213A]/80 p-4">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
-                  <TrendingUp className="h-4 w-4 text-[#E83D48]" />
+              <div className="rounded-2xl border border-white/70 bg-white/75 backdrop-blur-xl p-4 shadow-lg">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <TrendingUp className="h-4 w-4 text-blue-600" />
                   <span>ROI Estimado</span>
                 </div>
-                <p className="mt-2 text-2xl font-black text-white font-mono">4.8x</p>
-                <span className="text-[11px] text-slate-400">Benchmark multicanal</span>
+                <p className="mt-2 text-2xl font-black text-slate-900 font-mono">4.8x</p>
+                <span className="text-xs text-slate-500">Projeção multicanal</span>
               </div>
             </div>
           </aside>
 
-          <section className="lg:col-span-7 flex flex-col h-[700px] rounded-3xl border border-[#18375E] bg-[#0D213A]/95 shadow-2xl backdrop-blur-md overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[#18375E] bg-[#091C33]/90 px-6 py-4">
+          {/* Chat Executivo */}
+          <section className="relative z-20 lg:col-span-7 flex flex-col h-[700px] rounded-[2rem] border border-white/70 bg-white/75 backdrop-blur-xl shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/90 px-6 py-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#C5111E]/15 text-[#E83D48]">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
                   <MessageSquare className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Canal Executivo de Decisão</h3>
-                  <span className="text-xs text-slate-300">Respostas fundamentadas em dados e normas sanitárias</span>
+                  <h3 className="text-base font-bold text-slate-900">Canal Executivo de Decisão</h3>
+                  <span className="text-xs text-slate-500">
+                    Respostas fundamentadas em dados históricos e normas
+                  </span>
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  limparTemporizadoresAvatar();
+                  definirOuvindo(false);
+                  definirProcessando(false);
+                  setEstadoAvatar("espera");
                   definirMensagens([
                     {
                       id: String(Date.now()),
@@ -338,10 +457,10 @@ export default function PaginaAssistenteExecutiva() {
                       texto: "Conversa reinicializada. Como posso orientar suas campanhas agora?",
                       timestamp: "Agora",
                     },
-                  ])
-                }
+                  ]);
+                }}
                 title="Reiniciar conversa"
-                className="rounded-xl border border-[#18375E] bg-[#08172E] p-2 text-slate-400 hover:text-white transition"
+                className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:text-slate-900 transition cursor-pointer"
               >
                 <RefreshCw className="h-4 w-4" />
               </button>
@@ -358,24 +477,32 @@ export default function PaginaAssistenteExecutiva() {
                     }`}
                   >
                     <div
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-md ${
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-xs ${
                         ehUsuario
-                          ? "bg-[#C5111E]"
-                          : "border border-[#18375E] bg-gradient-to-br from-[#0E2C52] to-[#08172E]"
+                          ? "bg-blue-600"
+                          : "border border-slate-200 bg-slate-100 text-slate-700"
                       }`}
                     >
-                      {ehUsuario ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4 text-[#E83D48]" />}
+                      {ehUsuario ? (
+                        <User className="h-4 w-4" />
+                      ) : (
+                        <Bot className="h-4 w-4 text-blue-600" />
+                      )}
                     </div>
 
                     <div
-                      className={`max-w-[82%] rounded-2xl px-5 py-3.5 text-sm leading-relaxed shadow-lg ${
+                      className={`max-w-[82%] rounded-2xl px-5 py-3.5 text-base leading-relaxed ${
                         ehUsuario
-                          ? "rounded-tr-none bg-[#C5111E] text-white"
-                          : "rounded-tl-none border border-[#18375E] bg-[#08172E] text-slate-200"
+                          ? "rounded-tr-none bg-blue-600 text-white shadow-xs"
+                          : "rounded-tl-none border border-slate-200 bg-slate-50 text-slate-800"
                       }`}
                     >
                       <p>{msg.texto}</p>
-                      <span className="mt-1.5 block text-right text-[10px] text-slate-400">
+                      <span
+                        className={`mt-1.5 block text-right text-xs ${
+                          ehUsuario ? "text-blue-100" : "text-slate-400"
+                        }`}
+                      >
                         {msg.timestamp}
                       </span>
                     </div>
@@ -385,12 +512,12 @@ export default function PaginaAssistenteExecutiva() {
 
               {processando && (
                 <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#08172E] border border-[#18375E] text-[#E83D48]">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 border border-slate-200 text-blue-600">
                     <Bot className="h-4 w-4" />
                   </div>
-                  <div className="rounded-2xl rounded-tl-none border border-[#18375E] bg-[#08172E] px-4 py-3 text-xs text-slate-300 flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-[#E83D48] animate-ping" />
-                    <span>Sofia está consultando diretrizes e formulando resposta...</span>
+                  <div className="rounded-2xl rounded-tl-none border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-blue-600 animate-ping" />
+                    <span>Sofia está consultando as regras e formulando a resposta...</span>
                   </div>
                 </div>
               )}
@@ -398,17 +525,18 @@ export default function PaginaAssistenteExecutiva() {
               <div ref={fimMensagensRef} />
             </div>
 
-            <div className="border-t border-[#18375E] bg-[#08172E]/90 p-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block px-2 mb-2">
-                Sugestões Rápidas de Consulta:
+            <div className="border-t border-slate-100 bg-slate-50/80 p-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block px-2 mb-2">
+                Sugestões Rápidas:
               </span>
               <div className="flex items-center gap-2 overflow-x-auto pb-1 px-1">
                 {sugestoesRapidas.map((sugestao) => (
                   <button
                     key={sugestao}
                     type="button"
+                    disabled={processando}
                     onClick={() => enviarMensagem(sugestao)}
-                    className="whitespace-nowrap rounded-xl border border-[#18375E] bg-[#0A1B33] px-3 py-1.5 text-xs text-slate-300 transition hover:border-[#C5111E] hover:text-white"
+                    className="whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm text-slate-700 hover:border-blue-500 hover:text-blue-600 transition cursor-pointer disabled:opacity-50"
                   >
                     💡 {sugestao}
                   </button>
@@ -421,20 +549,22 @@ export default function PaginaAssistenteExecutiva() {
                 e.preventDefault();
                 enviarMensagem();
               }}
-              className="flex items-center gap-3 border-t border-[#18375E] bg-[#061226] p-4"
+              className="flex items-center gap-3 border-t border-slate-200 bg-white p-4"
             >
               <input
                 type="text"
+                aria-label="Mensagem para a Assistente Executiva"
                 value={entradaTexto}
                 onChange={(e) => definirEntradaTexto(e.target.value)}
-                placeholder="Pergunte sobre campanhas, métricas de ROI ou conformidade da Anvisa..."
-                className="flex-1 rounded-2xl border border-[#18375E] bg-[#0A1B33] px-5 py-3.5 text-sm text-white placeholder-slate-400 focus:border-[#C5111E] focus:outline-hidden focus:ring-1 focus:ring-[#C5111E]"
+                placeholder="Pergunte sobre campanhas, métricas de ROI ou regras da Anvisa..."
+                className="flex-1 rounded-2xl border border-slate-300 bg-white px-5 py-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-hidden focus:ring-2 focus:ring-blue-100"
               />
 
               <button
                 type="submit"
+                aria-label="Enviar mensagem"
                 disabled={!entradaTexto.trim() || processando}
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-r from-[#C5111E] to-[#A30C17] text-white shadow-lg shadow-[#C5111E]/30 transition hover:brightness-110 disabled:opacity-40"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-xs hover:bg-blue-700 transition disabled:opacity-40 cursor-pointer"
               >
                 <Send className="h-5 w-5" />
               </button>

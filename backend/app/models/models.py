@@ -10,21 +10,25 @@ CONFIGURACAO_ENTRADA = ConfigDict(alias_generator=to_camel, populate_by_name=Tru
 class FormatoCanal(BaseModel):
     model_config = CONFIGURACAO_ENTRADA
 
-    idCanal: str = Field(..., min_length=1)
-    nomeCanal: str = Field(..., min_length=1)
-    formatosSelecionados: List[str] = Field(default_factory=lambda: ["Feed"])
+    idCanal: str = Field(..., min_length=1, max_length=60)
+    nomeCanal: str = Field(..., min_length=1, max_length=80)
+    formatosSelecionados: List[str] = Field(
+        default_factory=lambda: ["Feed"],
+        min_length=1,
+        max_length=10,
+    )
 
 
 class RequisicaoBriefing(BaseModel):
     model_config = CONFIGURACAO_ENTRADA
 
-    nomeCampanha: str = Field(..., min_length=2)
-    objetivo: str = Field(..., min_length=2)
-    publicoAlvo: str = Field(..., min_length=2)
-    mensagemGeral: str = Field(..., min_length=2)
+    nomeCampanha: str = Field(..., min_length=2, max_length=160)
+    objetivo: str = Field(..., min_length=2, max_length=160)
+    publicoAlvo: str = Field(..., min_length=2, max_length=400)
+    mensagemGeral: str = Field(..., min_length=2, max_length=1200)
     condicoesOferta: str = Field(default="", max_length=180)
-    canais: List[FormatoCanal] = Field(..., min_length=1)
-    modoOperacao: Optional[str] = Field(default="Padrao")
+    canais: List[FormatoCanal] = Field(..., min_length=1, max_length=10)
+    modoOperacao: Optional[str] = Field(default="Padrao", max_length=40)
 
 
 class ConteudoCriativo(BaseModel):
@@ -35,6 +39,7 @@ class ConteudoCriativo(BaseModel):
     tom_comunicacao: str
     canal_alvo: str
     formato_alvo: str
+    legenda_rede_social: Optional[str] = None
 
 
 class ResultadoCampanha(BaseModel):
@@ -51,14 +56,17 @@ class ResultadoCampanha(BaseModel):
     historico_feedback_compliance: List[Dict[str, Any]] = Field(default_factory=list)
     tentativas_correcao: int = Field(default=0, ge=0)
     historico_erros_compliance: List[Dict[str, Any]] = Field(default_factory=list)
+    protocolo_mcp: Optional[Dict[str, Any]] = None
     data_conclusao: str
 
 
 class RequisicaoSinteseVisual(BaseModel):
     model_config = CONFIGURACAO_ENTRADA
 
-    peca_id: str = Field(..., min_length=1)
-    responsavel: str = Field(..., min_length=3)
+    peca_id: Optional[str] = Field(default=None)
+    responsavel: Optional[str] = Field(default=None)
+    prompt: Optional[str] = Field(default=None, max_length=1500)
+    proporcao: str = Field(default="1:1", pattern=r"^(1:1|4:5|9:16)$")
 
 
 class RequisicaoAcaoPeca(BaseModel):
@@ -79,13 +87,13 @@ class RequisicaoAcaoPeca(BaseModel):
 class RequisicaoMetricasPublicacao(BaseModel):
     model_config = CONFIGURACAO_ENTRADA
 
-    canal: str = Field(..., min_length=1)
-    formato: str = Field(..., min_length=1)
+    canal: str = Field(..., min_length=1, max_length=80)
+    formato: str = Field(..., min_length=1, max_length=80)
     impressoes: int = Field(..., ge=1)
     cliques: int = Field(..., ge=0)
     conversoes: int = Field(..., ge=0)
-    campanha: Optional[str] = None
-    destaque_promocional: Optional[str] = None
+    campanha: Optional[str] = Field(default=None, max_length=160)
+    destaque_promocional: Optional[str] = Field(default=None, max_length=120)
     receita: Optional[float] = Field(default=None, ge=0)
 
     @model_validator(mode="after")
@@ -108,3 +116,30 @@ class RespostaCopywriting(BaseModel):
 class RespostaCompliance(BaseModel):
     aprovado: bool
     violacoes: List[str] = Field(default_factory=list)
+    aviso_legal_obrigatorio: str = ""
+    status_regulamentar: str = "conforme"
+
+
+class RequisicaoCriarNorma(BaseModel):
+    model_config = CONFIGURACAO_ENTRADA
+
+    nome: str = Field(..., min_length=2, max_length=200)
+    categoria: str = Field(default="ANVISA / Sanitário", max_length=100)
+    resumo_regra: str = Field(..., min_length=5, max_length=2000)
+    tamanho: str = Field(default="48 KB", max_length=30)
+    termos_proibidos: List[str] = Field(default_factory=list, max_length=50)
+
+
+class RequisicaoAtualizarNorma(BaseModel):
+    model_config = CONFIGURACAO_ENTRADA
+
+    nome: Optional[str] = Field(default=None, max_length=200)
+    categoria: Optional[str] = Field(default=None, max_length=100)
+    resumo_regra: Optional[str] = Field(default=None, max_length=2000)
+
+
+class RequisicaoConsultaVetorial(BaseModel):
+    model_config = CONFIGURACAO_ENTRADA
+
+    consulta: str = Field(..., min_length=2, max_length=500)
+    limite: int = Field(default=3, ge=1, le=10)

@@ -1,13 +1,32 @@
 import random
 import threading
 from datetime import datetime
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 
-CANAIS_CONHECIDOS = ["instagram", "whatsapp", "tiktok", "facebook"]
-NOMES_EXIBICAO = {"instagram": "Instagram", "whatsapp": "WhatsApp", "tiktok": "TikTok", "facebook": "Facebook"}
-FORMATOS_CONHECIDOS = {"feed": "feed", "stories": "story", "story": "story", "reels": "reels",
-                       "status": "status", "card": "card", "vertical": "vertical"}
+CANAIS_CONHECIDOS = ["instagram", "whatsapp", "tiktok", "facebook", "ecommerce", "e-commerce", "pdv"]
+NOMES_EXIBICAO = {
+    "instagram": "Instagram",
+    "whatsapp": "WhatsApp",
+    "tiktok": "TikTok",
+    "facebook": "Facebook",
+    "ecommerce": "E-commerce",
+    "e-commerce": "E-commerce",
+    "pdv": "PDV / Loja Física",
+}
+FORMATOS_CONHECIDOS = {
+    "feed": "feed",
+    "stories": "story",
+    "story": "story",
+    "reels": "reels",
+    "status": "status",
+    "card": "card",
+    "vertical": "vertical",
+    "banner": "banner",
+    "vitrine": "vitrine",
+    "display": "display",
+    "totem": "totem",
+}
 
 BENCHMARKS_MERCADO: Dict[Tuple[str, str], Tuple[float, float]] = {
     ("instagram", "feed"): (0.009, 0.028),
@@ -19,6 +38,10 @@ BENCHMARKS_MERCADO: Dict[Tuple[str, str], Tuple[float, float]] = {
     ("tiktok", "reels"): (0.011, 0.018),
     ("facebook", "feed"): (0.007, 0.030),
     ("facebook", "story"): (0.005, 0.024),
+    ("ecommerce", "banner"): (0.018, 0.042),
+    ("ecommerce", "vitrine"): (0.024, 0.052),
+    ("pdv", "display"): (0.030, 0.055),
+    ("pdv", "totem"): (0.035, 0.062),
 }
 BENCHMARK_PADRAO = (0.010, 0.030)
 
@@ -30,6 +53,8 @@ GANHO_MINIMO_AJUSTE = 0.15
 
 def normalizar_canal(canal: str) -> str:
     texto = (canal or "").lower()
+    if "e-commerce" in texto or "ecommerce" in texto:
+        return "ecommerce"
     return next((conhecido for conhecido in CANAIS_CONHECIDOS if conhecido in texto), texto.strip() or "desconhecido")
 
 
@@ -39,7 +64,7 @@ def normalizar_formato(formato: str) -> str:
 
 
 class AgenteOtimizacaoContinua:
-    def __init__(self):
+    def __init__(self) -> None:
         self._trava = threading.Lock()
         self.registros_publicacoes: List[Dict[str, Any]] = []
         self.agregados_canal_formato: Dict[Tuple[str, str], Dict[str, int]] = {}

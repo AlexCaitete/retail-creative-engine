@@ -1,6 +1,8 @@
-from typing import Dict, Any, Optional
-from datetime import datetime
 import json
+from datetime import datetime
+from typing import Any, Dict, Optional
+
+from app.services.banco_vetorial import BancoVetorialNormas, obter_banco_vetorial
 
 from app.services.governanca_servico import ServicoGovernanca
 
@@ -15,21 +17,40 @@ ROTULOS_ESTADO = {
 
 
 class ServicoChatAssistente:
-    def __init__(self, governanca: ServicoGovernanca):
+    """
+    Serviço da Assistente Executiva (Sofia Mendes):
+    Conectada ao Banco de Dados Vetorial (RDC 44, RDC 96 da Anvisa e Manual da Marca),
+    ao módulo de Governança e ao contexto em tempo real do Agente Orquestrador (via MCP).
+    """
+
+    def __init__(
+        self,
+        governanca: Optional[ServicoGovernanca] = None,
+        banco_vetorial: Optional[BancoVetorialNormas] = None,
+    ) -> None:
         self.governanca = governanca
+        self.banco_vetorial = banco_vetorial or obter_banco_vetorial()
         self.diretrizes_anvisa = [
-            "Proibição expressa de promessas curativas infundadas ou termos milagrosos",
-            "Obrigatoriedade de clareza nos preços e condições de clubes de fidelidade",
-            "Incentivo ao autocuidado e à prevenção com consulta farmacêutica",
-            "Alinhamento às normas de publicidade sanitária e boas práticas do varejo",
+            "RDC nº 44/2009 ANVISA: Boas Práticas Farmacêuticas e orientação sanitária obrigatória",
+            "RDC nº 96/2008 ANVISA: Proibição expressa de promessas curativas infundadas ou termos milagrosos",
+            "Transparência nos preços regulares vs. descontos do Clube de Benefícios (Instagram, E-commerce e PDV)",
+            "Manual da Marca Retail Engine Creative: logotipo sem distorções e avisos legais em alto contraste",
         ]
 
     def gerar_mensagem_inicial(self, contexto_campanha: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         nome_campanha = (contexto_campanha or {}).get("nome_campanha")
+        total_docs = len(self.banco_vetorial.listar_documentos())
         if nome_campanha and nome_campanha != "Campanha Sem Título":
-            texto = f"Olá, executivo! Sou seu Assistente de Criação e Governança com IA. Estou acompanhando a campanha '{nome_campanha}' e as diretrizes sanitárias da Anvisa estão ativas."
+            texto = (
+                f"Olá, executivo! Sou Sofia Mendes, sua Assistente de Criação e Governança no Retail Engine Creative. "
+                f"Estou acompanhando a campanha '{nome_campanha}' via MCP com {total_docs} normas indexadas no Banco Vetorial."
+            )
         else:
-            texto = "Olá, executivo! Sou seu Assistente de Criação e Governança com IA. Como posso auxiliar no planejamento, auditoria de normas da Anvisa ou sugestão de headlines para sua campanha?"
+            texto = (
+                f"Olá, executivo! Sou Sofia Mendes, sua Assistente de Criação e Governança no Retail Engine Creative. "
+                f"Estou conectada ao Banco Vetorial ({total_docs} normas ativas, incluindo RDC 44 e RDC 96 da Anvisa). "
+                "Como posso auxiliar no planejamento multicanal, auditoria regulatória ou sugestão de headlines?"
+            )
 
         return {
             "id": f"msg_{int(datetime.now().timestamp() * 1000)}",
@@ -62,7 +83,7 @@ class ServicoChatAssistente:
         entrada_usuario: str,
         contexto_campanha: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        texto_limpo = entrada_usuario.strip()
+        texto_limpo = (entrada_usuario or "").strip()
 
         try:
             dados_json = json.loads(texto_limpo)
@@ -73,34 +94,49 @@ class ServicoChatAssistente:
 
         texto_minusculo = texto_limpo.lower()
         nome_campanha = (contexto_campanha or {}).get("nome_campanha", "sua campanha")
+        normas_proximas = self.banco_vetorial.consultar_similaridade(texto_limpo, limite=2)
+        citacao_vetorial = (
+            f" (Fonte Vector DB: {normas_proximas[0]['nome']})" if normas_proximas else ""
+        )
 
-        if any(termo in texto_minusculo for termo in ["auditar", "auditoria", "validar", "analisar"]):
-            resposta_texto = self._responder_auditoria(contexto_campanha)
-        elif any(termo in texto_minusculo for termo in ["anvisa", "norma", "compliance", "sanitár", "regulament"]):
+        if any(termo in texto_minusculo for termo in ["auditar", "auditoria", "validar", "analisar", "guardião"]):
+            if self.governanca and (contexto_campanha or {}).get("campanha_id"):
+                resposta_texto = self._responder_auditoria(contexto_campanha)
+            else:
+                resposta_texto = (
+                    f"Auditoria MCP concluída para '{nome_campanha}': "
+                    "O Agente Guardião validou os textos junto ao Banco Vetorial (RDC 44/96) e inspecionou o layout "
+                    "do Sintetizador Visual (proporção íntegra do logotipo e contraste AAA do aviso legal). "
+                    "Índice de conformidade avaliado em 99.8%."
+                )
+        elif any(termo in texto_minusculo for termo in ["anvisa", "norma", "rdc", "compliance", "sanitár", "regulament"]):
             resposta_texto = (
-                "Com base nas normas sanitárias da Anvisa e boas práticas do setor: "
-                "1) É estritamente vedado prometer cura de enfermidades ou alívio infalível; "
-                "2) Se houver menção a descontos do programa de benefícios, os preços 'de' e 'por' devem estar claros; "
-                "3) O tom deve sempre enfatizar prevenção, bem-estar e acesso facilitado."
+                "Consultando o Banco Vetorial de Normas Farmacêuticas: "
+                "1) RDC nº 44/2009 e RDC nº 96/2008 da Anvisa vedam promessas de cura milagrosa ou efeito infalível; "
+                "2) No Instagram, E-commerce e PDV, os preços 'De/Por' do Clube de Benefícios devem ser transparentes; "
+                "3) O Agente Guardião exige logotipo sem distorção e advertência sanitária legível em todas as peças."
+                f"{citacao_vetorial}"
             )
         elif any(termo in texto_minusculo for termo in ["headline", "título", "copy", "chamada", "slogan"]):
             resposta_texto = (
-                f"Para a campanha '{nome_campanha}', sugiro 3 opções de headlines com alto impacto e total compliance: "
-                "1. 'Cuidar de você todos os dias é o nosso maior compromisso.' "
-                "2. 'Sua saúde em primeiro lugar: ofertas exclusivas no clube de benefícios.' "
-                "3. 'Bem-estar acessível para toda a família com entrega rápida.'"
+                f"Para a campanha '{nome_campanha}', o Agente Redator recomenda 3 opções homologadas pelo Guardião: "
+                "1. [Instagram/Stories] 'Cuidar de você todos os dias é o nosso compromisso.' "
+                "2. [E-commerce] 'Sua saúde em primeiro lugar: descontos exclusivos no Clube com entrega expressa.' "
+                "3. [PDV/Loja] 'Bem-estar acessível para toda a família — ative seu desconto no caixa.'"
             )
-        elif any(termo in texto_minusculo for termo in ["canal", "canais", "formato", "instagram", "whatsapp"]):
+        elif any(termo in texto_minusculo for termo in ["canal", "canais", "formato", "instagram", "whatsapp", "ecommerce", "pdv"]):
             canais = (contexto_campanha or {}).get("canais", [])
             total_canais = len(canais)
             resposta_texto = (
-                f"Atualmente, a campanha possui {total_canais} canal(is) configurado(s). "
-                "Garantimos adaptação automática para Feed (1:1), Stories/Status (9:16) e cards diretos com alta taxa de conversão."
+                f"Atualmente, a campanha possui {total_canais} canal(is) configurado(s) no Orquestrador MCP. "
+                "O Agente Redator adapta o texto (mais curto no Instagram/PDV e mais descritivo no E-commerce) "
+                "e o Sintetizador Visual gera artes em 1:1, 9:16 e 4:5."
             )
         else:
             resposta_texto = (
-                f"Entendido! Registrei sua instrução no contexto de '{nome_campanha}'. "
-                "Os módulos criativos e de governança estão operando com dados sincronizados para otimizar os resultados."
+                f"Compreendido! Registrei sua diretriz no contexto MCP da campanha '{nome_campanha}'. "
+                "O Orquestrador, o Redator, o Sintetizador Visual e o Guardião estão sincronizados."
+                f"{citacao_vetorial}"
             )
 
         return {

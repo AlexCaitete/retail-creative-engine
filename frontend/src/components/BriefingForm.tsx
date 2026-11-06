@@ -12,6 +12,8 @@ import {
   AlertTriangle,
   CheckSquare,
   Square,
+  ShoppingCart,
+  Store,
 } from "lucide-react";
 
 export interface ConfiguracaoFormato {
@@ -54,19 +56,7 @@ const IconeWhatsApp = () => (
   </svg>
 );
 
-const IconeFacebook = () => (
-  <svg className="h-6 w-6 fill-current pointer-events-none" viewBox="0 0 24 24">
-    <path d="M9 8H6v4h3v12h5V12h3.642L18 8h-4V6.333C14 5.374 14.5 5 15.6 5H18V0h-3.808C10.595 0 9 1.583 9 4.615V8z" />
-  </svg>
-);
-
-const IconeTikTok = () => (
-  <svg className="h-6 w-6 fill-current pointer-events-none" viewBox="0 0 24 24">
-    <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.97v7.54c0 1.94-.58 3.86-1.72 5.38-1.24 1.67-3.13 2.75-5.21 2.97-1.78.19-3.6-.2-5.11-1.14-1.54-.95-2.67-2.45-3.16-4.2-.56-2.01-.22-4.22.92-5.96 1.17-1.78 3.1-2.97 5.25-3.21.46-.05.93-.05 1.39 0v4.07c-.55-.07-1.12.01-1.62.25-.66.31-1.19.86-1.47 1.53-.33.79-.26 1.71.19 2.44.44.73 1.22 1.21 2.07 1.28.98.08 1.97-.33 2.56-1.12.39-.53.59-1.19.59-1.85V.02z" />
-  </svg>
-);
-
-const OBTER_REDES_PADRAO = (): ConfiguracaoRede[] => [
+const CANAIS_INICIAIS: ConfiguracaoRede[] = [
   {
     id: "instagram",
     nome: "Instagram",
@@ -74,35 +64,35 @@ const OBTER_REDES_PADRAO = (): ConfiguracaoRede[] => [
     formatos: [
       { id: "feed", rotulo: "Feed (1:1)", selecionado: true },
       { id: "story", rotulo: "Story (9:16)", selecionado: true },
-      { id: "reels", rotulo: "Reels / Vídeo Curto", selecionado: false },
+      { id: "carrossel", rotulo: "Carrossel (1:1)", selecionado: false },
+    ],
+  },
+  {
+    id: "ecommerce",
+    nome: "E-commerce",
+    selecionado: true,
+    formatos: [
+      { id: "banner", rotulo: "Banner (4:5)", selecionado: true },
+      { id: "vitrine", rotulo: "Vitrine (1:1)", selecionado: false },
+    ],
+  },
+  {
+    id: "pdv",
+    nome: "PDV / Loja",
+    selecionado: true,
+    formatos: [
+      { id: "display", rotulo: "Display (4:5)", selecionado: true },
+      { id: "totem", rotulo: "Totem Digital (9:16)", selecionado: false },
     ],
   },
   {
     id: "whatsapp",
     nome: "WhatsApp",
-    selecionado: true,
+    selecionado: false,
     formatos: [
       { id: "status", rotulo: "Status (9:16)", selecionado: true },
-      { id: "direto", rotulo: "Card Mensagem Direta", selecionado: true },
-      { id: "catalogo", rotulo: "Oferta de Catálogo", selecionado: false },
-    ],
-  },
-  {
-    id: "facebook",
-    nome: "Facebook",
-    selecionado: false,
-    formatos: [
-      { id: "feed", rotulo: "Feed de Notícias", selecionado: true },
-      { id: "carrossel", rotulo: "Carrossel de Produtos", selecionado: false },
-    ],
-  },
-  {
-    id: "tiktok",
-    nome: "TikTok",
-    selecionado: false,
-    formatos: [
-      { id: "vertical", rotulo: "Vídeo Vertical (9:16)", selecionado: true },
-      { id: "story", rotulo: "TikTok Story", selecionado: false },
+      { id: "direto", rotulo: "Mensagem Direta", selecionado: true },
+      { id: "catalogo", rotulo: "Catálogo", selecionado: false },
     ],
   },
 ];
@@ -112,7 +102,31 @@ const OBJETIVOS_DISPONIVEIS = [
   "Engajamento no Programa de Benefícios",
   "Lançamento Linha Dermocosméticos",
   "Campanha Institucional & Prevenção em Saúde",
-  "Flash Sale / Campanha Promocional de Varejo",
+  "Flash Sale / Campanha Promocional",
+];
+
+const MODELOS_RAPIDOS = [
+  {
+    rotulo: "✨ Festival de Beleza",
+    nomeCampanha: "Festival de Beleza & Bem-Estar",
+    objetivo: "Lançamento Linha Dermocosméticos",
+    publicoAlvo: "Clientes de 25 a 50 anos interessados em autocuidado e vantagens de fidelidade.",
+    mensagemGeral: "Cuidar de você é o nosso compromisso. Aproveite descontos especiais em produtos selecionados.",
+  },
+  {
+    rotulo: "💳 Clube de Fidelidade",
+    nomeCampanha: "Semana Exclusiva Clube de Vantagens",
+    objetivo: "Engajamento no Programa de Benefícios",
+    publicoAlvo: "Clientes recorrentes cadastrados no aplicativo e programa de fidelidade.",
+    mensagemGeral: "Ative seus descontos personalizados no aplicativo e economize em itens essenciais para a família.",
+  },
+  {
+    rotulo: "🛡️ Prevenção & Saúde",
+    nomeCampanha: "Mês da Prevenção e Bem-Estar Familiar",
+    objetivo: "Campanha Institucional & Prevenção em Saúde",
+    publicoAlvo: "Famílias e público 40+ em busca de orientação preventiva e acompanhamento.",
+    mensagemGeral: "A prevenção diária faz toda a diferença. Conte com nossa equipe farmacêutica para orientar sua rotina.",
+  },
 ];
 
 export const FormularioBriefing: React.FC<PropriedadesFormularioBriefing> = ({
@@ -120,140 +134,74 @@ export const FormularioBriefing: React.FC<PropriedadesFormularioBriefing> = ({
   carregando = false,
 }) => {
   const [nomeCampanha, definirNomeCampanha] = useState<string>(
-    "Festival de Beleza & Bem-Estar"
+    "Festival de Dermocosméticos & Cuidados Especiais"
   );
-  const [objetivo, definirObjetivo] = useState<string>(OBJETIVOS_DISPONIVEIS[0]);
+  const [objetivo, definirObjetivo] = useState<string>("Conversão & Vendas de Ofertas");
   const [publicoAlvo, definirPublicoAlvo] = useState<string>(
-    "Clientes de 25 a 50 anos interessados em cuidados com a pele, bem-estar familiar e economia através do Programa de Fidelidade."
+    "Homens e mulheres de 25 a 45 anos interessados em cuidados com a pele, bem-estar e descontos exclusivos no Clube de Benefícios."
   );
   const [mensagemGeral, definirMensagemGeral] = useState<string>(
-    "Cuidar de você é o nosso compromisso. Aproveite descontos especiais em produtos selecionados nas lojas físicas e no aplicativo."
+    "Garanta até 40% OFF em dermocosméticos selecionados. Fórmulas dermatologicamente testadas com preços especiais para membros do Clube. Retirada rápida em loja ou entrega expressa."
   );
   const [condicoesOferta, definirCondicoesOferta] = useState<string>(
     "Ofertas válidas enquanto durarem os estoques. Consulte as condições no app e nas lojas."
   );
-  const [canais, definirCanais] = useState<ConfiguracaoRede[]>(() => OBTER_REDES_PADRAO());
+  const [canais, definirCanais] = useState<ConfiguracaoRede[]>(CANAIS_INICIAIS);
   const [modoOperacao, definirModoOperacao] = useState<string>("Padrao");
   const [erroValidacao, definirErroValidacao] = useState<string | null>(null);
 
-  const aoAlternarRede = (idRede: string, evento?: React.MouseEvent) => {
-    console.log("👉 CLICOU NA REDE:", idRede);
-    if (evento) {
-      evento.preventDefault();
-      evento.stopPropagation();
-    }
+  const aoAlternarRede = (idRede: string) => {
     definirErroValidacao(null);
-
     definirCanais((canaisAnteriores) =>
       canaisAnteriores.map((rede) => {
-        if (rede.id !== idRede) {
-          return {
-            ...rede,
-            formatos: rede.formatos.map((f) => ({ ...f })),
-          };
-        }
-
-        const novoEstadoSelecionado = !rede.selecionado;
-        const formatosAtualizados = rede.formatos.map((f, indice) => {
-          if (
-            novoEstadoSelecionado &&
-            !rede.formatos.some((item) => item.selecionado)
-          ) {
-            return {
-              ...f,
-              selecionado:
-                indice === 0 ||
-                f.id === "feed" ||
-                f.id === "status" ||
-                f.id === "vertical",
-            };
-          }
-          return { ...f };
-        });
-
+        if (rede.id !== idRede) return rede;
+        const novoSelecionado = !rede.selecionado;
         return {
           ...rede,
-          selecionado: novoEstadoSelecionado,
+          selecionado: novoSelecionado,
+          formatos: rede.formatos.map((f, idx) => ({
+            ...f,
+            selecionado: novoSelecionado ? (idx === 0 || f.id === "feed" || f.id === "story" || f.id === "banner" || f.id === "display" || f.id === "status") : false,
+          })),
+        };
+      })
+    );
+  };
+
+  const aoAlternarFormato = (idRede: string, idFormato: string) => {
+    definirErroValidacao(null);
+    definirCanais((canaisAnteriores) =>
+      canaisAnteriores.map((rede) => {
+        if (rede.id !== idRede) return rede;
+        const formatosAtualizados = rede.formatos.map((f) =>
+          f.id === idFormato ? { ...f, selecionado: !f.selecionado } : f
+        );
+        const algumFormatoAtivo = formatosAtualizados.some((f) => f.selecionado);
+        return {
+          ...rede,
+          selecionado: algumFormatoAtivo,
           formatos: formatosAtualizados,
         };
       })
     );
   };
 
-  const aoAlternarFormato = (
-    idRede: string,
-    idFormato: string,
-    evento?: React.MouseEvent
-  ) => {
-    console.log("👉 CLICOU NO FORMATO:", idFormato);
-    if (evento) {
-      evento.preventDefault();
-      evento.stopPropagation();
-    }
+  const aoAlternarTodasRedes = (ativar: boolean) => {
     definirErroValidacao(null);
-
-    definirCanais((canaisAnteriores) =>
-      canaisAnteriores.map((rede) => {
-        if (rede.id !== idRede) {
-          return {
-            ...rede,
-            formatos: rede.formatos.map((f) => ({ ...f })),
-          };
-        }
-
-        const formatosAtualizados = rede.formatos.map((f) => {
-          if (f.id === idFormato) {
-            return { ...f, selecionado: !f.selecionado };
-          }
-          return { ...f };
-        });
-
-        return {
-          ...rede,
-          selecionado: true,
-          formatos: formatosAtualizados,
-        };
-      })
-    );
-  };
-
-  const aoAlternarTodasRedes = (ativar: boolean, evento?: React.MouseEvent) => {
-    if (evento) {
-      evento.preventDefault();
-      evento.stopPropagation();
-    }
-    definirErroValidacao(null);
-
     definirCanais((canaisAnteriores) =>
       canaisAnteriores.map((rede) => ({
         ...rede,
         selecionado: ativar,
         formatos: rede.formatos.map((f) => ({
           ...f,
-          selecionado: ativar
-            ? f.id === "feed" ||
-              f.id === "story" ||
-              f.id === "status" ||
-              f.id === "vertical"
-            : false,
+          selecionado: ativar,
         })),
       }))
     );
   };
 
-  const aoSelecionarModo = (modo: string, evento?: React.MouseEvent) => {
-    if (evento) {
-      evento.preventDefault();
-      evento.stopPropagation();
-    }
-    definirModoOperacao(modo);
-  };
-
-  const tratarEnvio = (evento?: React.FormEvent | React.MouseEvent) => {
-    if (evento) {
-      evento.preventDefault();
-      evento.stopPropagation();
-    }
+  const dispararEnvio = () => {
+    if (carregando) return;
 
     if (!nomeCampanha.trim()) {
       definirErroValidacao("Por favor, preencha o Nome da Campanha.");
@@ -287,9 +235,7 @@ export const FormularioBriefing: React.FC<PropriedadesFormularioBriefing> = ({
       });
 
     if (canaisAtivos.length === 0) {
-      definirErroValidacao(
-        "Por favor, selecione ao menos uma rede social para gerar a campanha."
-      );
+      definirErroValidacao("Por favor, selecione ao menos um canal de distribuição.");
       return;
     }
 
@@ -309,79 +255,119 @@ export const FormularioBriefing: React.FC<PropriedadesFormularioBriefing> = ({
     switch (id) {
       case "instagram":
         return <IconeInstagram />;
+      case "ecommerce":
+        return <ShoppingCart className="h-6 w-6 pointer-events-none" />;
+      case "pdv":
+        return <Store className="h-6 w-6 pointer-events-none" />;
       case "whatsapp":
         return <IconeWhatsApp />;
-      case "facebook":
-        return <IconeFacebook />;
-      case "tiktok":
-        return <IconeTikTok />;
       default:
         return <MessageSquare className="h-6 w-6 pointer-events-none" />;
     }
   };
 
   const totalRedesSelecionadas = canais.filter((c) => c.selecionado).length;
+  const contemTermoSensivel = /\b(cura|curar|milagre|milagroso|milagrosa|infalível|100%\s*garantido)\b/i.test(
+    mensagemGeral
+  );
 
   return (
-    <div className="rounded-3xl border border-[#18375E] bg-[#0D213A]/95 p-8 shadow-2xl backdrop-blur-md">
-      <div className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#18375E] pb-6">
+    <div className="relative z-10 pointer-events-auto rounded-[2rem] border border-white/60 bg-white/80 backdrop-blur-xl p-8 sm:p-12 shadow-2xl">
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-6">
         <div>
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#C5111E]/15 text-[#E83D48]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
               <Sparkles className="h-5 w-5" />
             </div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">
-              Novo Briefing de Campanha
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              Briefing da Campanha
             </h2>
           </div>
-          <p className="mt-1.5 text-base text-slate-300">
-            Configure os parâmetros estratégicos para orquestração automática dos criativos
+          <p className="mt-1 text-base text-slate-500">
+            Defina as diretrizes ou escolha um modelo rápido abaixo para preenchimento instantâneo.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-[#18375E] bg-[#08172E] px-4 py-2 text-sm font-semibold text-slate-200">
-          <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          <span>{totalRedesSelecionadas} canal(is) configurado(s)</span>
+        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700 self-start sm:self-auto">
+          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          <span>{totalRedesSelecionadas} canal(is) selecionado(s)</span>
+        </div>
+      </div>
+
+      {/* Barra de Modelos Rápidos */}
+      <div className="mb-7 rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
+        <span className="text-xs font-bold uppercase tracking-wider text-blue-700 block mb-2.5">
+          Preenchimento Rápido (Templates Varejo):
+        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {MODELOS_RAPIDOS.map((modelo) => {
+            const ativo = nomeCampanha === modelo.nomeCampanha;
+            return (
+              <button
+                key={modelo.rotulo}
+                type="button"
+                onClick={() => {
+                  definirNomeCampanha(modelo.nomeCampanha);
+                  definirObjetivo(modelo.objetivo);
+                  definirPublicoAlvo(modelo.publicoAlvo);
+                  definirMensagemGeral(modelo.mensagemGeral);
+                  definirErroValidacao(null);
+                }}
+                className={`rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                  ativo
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "border border-slate-200 bg-white text-slate-700 hover:border-blue-400 hover:text-blue-600"
+                }`}
+              >
+                {modelo.rotulo}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          e.stopPropagation();
-          tratarEnvio(e);
+          dispararEnvio();
         }}
-        action="#"
-        method="dialog"
         className="space-y-7"
       >
         <div>
-          <label className="mb-2.5 block text-sm font-bold uppercase tracking-wider text-slate-200">
+          <label
+            htmlFor="campo-nome-campanha"
+            className="mb-2 block text-base font-bold text-slate-800"
+          >
             Nome da Campanha
           </label>
           <input
+            id="campo-nome-campanha"
             type="text"
             value={nomeCampanha}
             onChange={(e) => definirNomeCampanha(e.target.value)}
             required
             placeholder="Ex: Semana Especial da Mulher"
-            className="w-full rounded-2xl border border-[#18375E] bg-[#08172E] px-5 py-3.5 text-base text-white placeholder:text-slate-400 transition-all duration-200 focus:border-[#C5111E] focus:outline-hidden focus:ring-2 focus:ring-[#C5111E]/40"
+            className="w-full rounded-xl border border-slate-300 bg-white px-5 py-3.5 text-base sm:text-lg text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-hidden focus:ring-2 focus:ring-blue-100 transition"
           />
         </div>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div>
-            <label className="mb-2.5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-200">
-              <Target className="h-4 w-4 text-[#C5111E]" />
+            <label
+              htmlFor="campo-objetivo"
+              className="mb-2 flex items-center gap-2 text-base font-bold text-slate-800"
+            >
+              <Target className="h-4 w-4 text-blue-600" />
               Objetivo Estratégico
             </label>
             <select
+              id="campo-objetivo"
               value={objetivo}
               onChange={(e) => definirObjetivo(e.target.value)}
-              className="w-full rounded-2xl border border-[#18375E] bg-[#08172E] px-5 py-3.5 text-base text-white transition-all duration-200 focus:border-[#C5111E] focus:outline-hidden focus:ring-2 focus:ring-[#C5111E]/40"
+              className="w-full rounded-xl border border-slate-300 bg-white px-5 py-3.5 text-base sm:text-lg text-slate-900 focus:border-blue-600 focus:outline-hidden focus:ring-2 focus:ring-blue-100 transition cursor-pointer"
             >
               {OBJETIVOS_DISPONIVEIS.map((item) => (
-                <option key={item} value={item} className="bg-[#08172E] text-white py-2">
+                <option key={item} value={item} className="text-slate-900 py-2">
                   {item}
                 </option>
               ))}
@@ -389,34 +375,62 @@ export const FormularioBriefing: React.FC<PropriedadesFormularioBriefing> = ({
           </div>
 
           <div>
-            <label className="mb-2.5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-200">
-              <Users className="h-4 w-4 text-[#C5111E]" />
+            <label
+              htmlFor="campo-publico-alvo"
+              className="mb-2 flex items-center gap-2 text-base font-bold text-slate-800"
+            >
+              <Users className="h-4 w-4 text-blue-600" />
               Público-Alvo
             </label>
             <input
+              id="campo-publico-alvo"
               type="text"
               value={publicoAlvo}
               onChange={(e) => definirPublicoAlvo(e.target.value)}
               required
-              placeholder="Ex: Homens e mulheres de 25 a 55 anos..."
-              className="w-full rounded-2xl border border-[#18375E] bg-[#08172E] px-5 py-3.5 text-base text-white placeholder:text-slate-400 transition-all duration-200 focus:border-[#C5111E] focus:outline-hidden focus:ring-2 focus:ring-[#C5111E]/40"
+              placeholder="Ex: Clientes de 25 a 50 anos..."
+              className="w-full rounded-xl border border-slate-300 bg-white px-5 py-3.5 text-base sm:text-lg text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-hidden focus:ring-2 focus:ring-blue-100 transition"
             />
           </div>
         </div>
 
         <div>
-          <label className="mb-2.5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-200">
-            <MessageSquare className="h-4 w-4 text-[#C5111E]" />
-            Mensagem Geral / Tom Central
-          </label>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="campo-mensagem-central"
+              className="flex items-center gap-2 text-base font-bold text-slate-800"
+            >
+              <MessageSquare className="h-4 w-4 text-blue-600" />
+              Mensagem Central
+            </label>
+            <span className="text-xs text-slate-400">
+              {mensagemGeral.length}/1200 caracteres
+            </span>
+          </div>
           <textarea
+            id="campo-mensagem-central"
             rows={4}
             value={mensagemGeral}
             onChange={(e) => definirMensagemGeral(e.target.value)}
             required
-            placeholder="Descreva a mensagem central, tom acolhedor e ofertas em foco..."
-            className="w-full rounded-2xl border border-[#18375E] bg-[#08172E] p-4 text-base text-white placeholder:text-slate-400 transition-all duration-200 focus:border-[#C5111E] focus:outline-hidden focus:ring-2 focus:ring-[#C5111E]/40 leading-relaxed"
+            placeholder="Descreva a mensagem principal e chamada da oferta..."
+            className="w-full rounded-xl border border-slate-300 bg-white p-4 text-base sm:text-lg text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-hidden focus:ring-2 focus:ring-blue-100 transition leading-relaxed"
           />
+
+          {/* Indicador Ergonômico de Conformidade em Tempo Real */}
+          <div className="mt-2 flex items-center justify-between text-xs sm:text-sm">
+            {contemTermoSensivel ? (
+              <span className="flex items-center gap-1.5 font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-lg">
+                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                Termo sensível detectado: o Guardião de Marca fará a adequação sanitária automática (RDC 96).
+              </span>
+            ) : (
+              <span className="flex items-center gap-1.5 font-medium text-emerald-700">
+                <Check className="h-4 w-4 text-emerald-600 shrink-0" />
+                Vocabulário alinhado às diretrizes preventivas da ANVISA.
+              </span>
+            )}
+          </div>
         </div>
 
         <div>
@@ -439,28 +453,28 @@ export const FormularioBriefing: React.FC<PropriedadesFormularioBriefing> = ({
         <div>
           <div className="mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <label className="block text-sm font-bold uppercase tracking-wider text-slate-200">
-                Canais de Distribuição & Formatos Específicos
-              </label>
-              <span className="text-sm text-slate-400">
-                Clique na rede social para ativar/desativar e personalize os formatos
+              <span className="block text-base font-bold text-slate-800">
+                Canais de Distribuição
+              </span>
+              <span className="text-sm text-slate-500">
+                Selecione os canais e formatos desejados para a campanha.
               </span>
             </div>
 
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={(e) => aoAlternarTodasRedes(true, e)}
-                className="rounded-lg border border-[#18375E] bg-[#08172E] px-2.5 py-1 text-xs font-semibold text-slate-300 transition hover:border-[#C5111E] hover:text-white cursor-pointer"
+                onClick={() => aoAlternarTodasRedes(true)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 hover:border-blue-500 hover:text-blue-600 transition cursor-pointer"
               >
-                Selecionar Todas
+                Selecionar Todos
               </button>
               <button
                 type="button"
-                onClick={(e) => aoAlternarTodasRedes(false, e)}
-                className="rounded-lg border border-[#18375E] bg-[#08172E] px-2.5 py-1 text-xs font-semibold text-slate-300 transition hover:border-[#18375E] hover:text-rose-400 cursor-pointer"
+                onClick={() => aoAlternarTodasRedes(false)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 hover:border-red-400 hover:text-red-600 transition cursor-pointer"
               >
-                Desmarcar Todas
+                Desmarcar
               </button>
             </div>
           </div>
@@ -474,42 +488,42 @@ export const FormularioBriefing: React.FC<PropriedadesFormularioBriefing> = ({
                   key={rede.id}
                   className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
                     rede.selecionado
-                      ? "border-[#C5111E] bg-[#0A1D36] shadow-lg shadow-[#C5111E]/15 ring-1 ring-[#C5111E]/30"
-                      : "border-[#18375E] bg-[#08172E]/90 opacity-70 hover:opacity-100 hover:border-slate-500"
+                      ? "border-blue-600 bg-blue-50/40 shadow-xs ring-1 ring-blue-500/20"
+                      : "border-slate-200 bg-white opacity-70 hover:opacity-100"
                   }`}
                 >
                   <button
                     type="button"
-                    onClick={(e) => aoAlternarRede(rede.id, e)}
+                    onClick={() => aoAlternarRede(rede.id)}
                     className="flex w-full items-center justify-between p-4 text-left transition-colors cursor-pointer select-none focus:outline-hidden"
                   >
                     <div className="flex items-center gap-3 pointer-events-none">
                       <div
                         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-all ${
                           rede.selecionado
-                            ? "border-[#C5111E] bg-[#C5111E] text-white shadow-xs"
-                            : "border-slate-500 bg-[#08172E]"
+                            ? "border-blue-600 bg-blue-600 text-white"
+                            : "border-slate-300 bg-white"
                         }`}
                       >
                         {rede.selecionado && <Check className="h-4 w-4 stroke-[3]" />}
                       </div>
                       <span
                         className={`${
-                          rede.selecionado ? "text-[#E83D48]" : "text-slate-400"
+                          rede.selecionado ? "text-blue-600" : "text-slate-400"
                         }`}
                       >
                         {obterIconeCanal(rede.id)}
                       </span>
-                      <span className="text-base font-bold text-white">
+                      <span className="text-base font-bold text-slate-900">
                         {rede.nome}
                       </span>
                     </div>
 
                     <span
-                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-md pointer-events-none ${
+                      className={`text-xs font-semibold px-2 py-0.5 rounded-md pointer-events-none ${
                         rede.selecionado
-                          ? "bg-[#C5111E]/20 text-[#E83D48] ring-1 ring-[#C5111E]/40"
-                          : "bg-slate-800 text-slate-400"
+                          ? "bg-blue-100 text-blue-700"
+                          : "bg-slate-100 text-slate-500"
                       }`}
                     >
                       {rede.selecionado ? `${formatosAtivos} ativo(s)` : "Inativo"}
@@ -517,33 +531,31 @@ export const FormularioBriefing: React.FC<PropriedadesFormularioBriefing> = ({
                   </button>
 
                   {rede.selecionado && (
-                    <div className="border-t border-[#18375E] bg-[#061426]/90 p-4 space-y-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-2 pointer-events-none">
-                        Formatos Ativos:
+                    <div className="border-t border-slate-100 bg-white/80 p-4 space-y-1.5">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-2 pointer-events-none">
+                        Formatos:
                       </span>
                       {rede.formatos.map((formato) => (
                         <button
                           key={formato.id}
                           type="button"
-                          onClick={(e) => aoAlternarFormato(rede.id, formato.id, e)}
-                          className={`flex w-full items-center justify-between rounded-xl p-2.5 text-left text-sm font-medium transition-all cursor-pointer ${
+                          onClick={() => aoAlternarFormato(rede.id, formato.id)}
+                          className={`flex w-full items-center justify-between rounded-xl p-2.5 text-left text-sm font-semibold transition-all cursor-pointer ${
                             formato.selecionado
-                              ? "bg-[#0D213A] text-white border border-[#18375E]"
-                              : "text-slate-400 hover:bg-[#08172E] hover:text-slate-200 border border-transparent"
+                              ? "bg-white text-blue-700 border border-blue-200 shadow-2xs"
+                              : "text-slate-600 hover:bg-slate-50 border border-transparent"
                           }`}
                         >
-                          <div className="flex items-center gap-2.5 pointer-events-none">
+                          <div className="flex items-center gap-2 pointer-events-none">
                             {formato.selecionado ? (
-                              <CheckSquare className="h-4 w-4 text-[#E83D48] shrink-0" />
+                              <CheckSquare className="h-4 w-4 text-blue-600 shrink-0" />
                             ) : (
-                              <Square className="h-4 w-4 text-slate-500 shrink-0" />
+                              <Square className="h-4 w-4 text-slate-400 shrink-0" />
                             )}
-                            <span className="select-none font-medium">
-                              {formato.rotulo}
-                            </span>
+                            <span>{formato.rotulo}</span>
                           </div>
                           {formato.selecionado && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse pointer-events-none" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                           )}
                         </button>
                       ))}
@@ -555,64 +567,67 @@ export const FormularioBriefing: React.FC<PropriedadesFormularioBriefing> = ({
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl border border-[#18375E] bg-[#08172E]/90 p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#C5111E]/15 text-[#E83D48]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-600">
               <Sliders className="h-5 w-5" />
             </div>
             <div>
-              <span className="text-base font-bold text-white block">
-                Modo de Operação do Motor
+              <span className="text-base font-bold text-slate-900 block">
+                Modo de Operação
               </span>
-              <span className="text-sm text-slate-300">
-                Determina o nível de profundidade e validação dos módulos
+              <span className="text-sm text-slate-500">
+                Nível de profundidade da validação regulatória
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-3 gap-2">
             {[
-              { id: "Flash", rotulo: "Geração Flash" },
-              { id: "Padrao", rotulo: "Padrão Recomendado" },
-              { id: "Profundo", rotulo: "Multi-Agente" },
+              { id: "Flash", rotulo: "Flash", sub: "~2s • Rápido" },
+              { id: "Padrao", rotulo: "Padrão", sub: "Recomendado" },
+              { id: "Profundo", rotulo: "Multi-Agente", sub: "Auditoria Total" },
             ].map((m) => (
               <button
                 type="button"
                 key={m.id}
-                onClick={(e) => aoSelecionarModo(m.id, e)}
-                className={`rounded-xl px-4 py-2.5 text-sm font-bold transition-all duration-200 cursor-pointer ${
+                aria-pressed={modoOperacao === m.id}
+                onClick={() => definirModoOperacao(m.id)}
+                className={`flex flex-col items-center justify-center rounded-xl px-4 py-2.5 text-sm sm:text-base font-bold transition cursor-pointer ${
                   modoOperacao === m.id
-                    ? "border border-[#C5111E] bg-[#C5111E] text-white shadow-md shadow-[#C5111E]/25"
-                    : "border border-[#18375E] bg-[#0D213A] text-slate-300 hover:bg-[#15345b] hover:text-white"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
                 }`}
               >
-                <span className="pointer-events-none">{m.rotulo}</span>
+                <span>{m.rotulo}</span>
+                <span
+                  className={`text-[11px] font-medium ${
+                    modoOperacao === m.id ? "text-blue-100" : "text-slate-400"
+                  }`}
+                >
+                  {m.sub}
+                </span>
               </button>
             ))}
           </div>
         </div>
 
         {erroValidacao && (
-          <div className="flex items-center gap-2.5 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm font-semibold text-rose-300 animate-fadeIn">
-            <AlertTriangle className="h-5 w-5 shrink-0 text-rose-400" />
+          <div className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-base font-semibold text-red-700">
+            <AlertTriangle className="h-5 w-5 shrink-0 text-red-600" />
             <span>{erroValidacao}</span>
           </div>
         )}
 
         <button
-          type="button"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            tratarEnvio(e);
-          }}
+          type="submit"
           disabled={carregando}
-          className="group relative flex w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-[#C5111E] to-[#A30C17] py-4 text-base font-bold text-white shadow-lg shadow-[#C5111E]/25 transition-all duration-200 hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+          className="group relative flex w-full items-center justify-center gap-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] py-4 text-base sm:text-lg font-bold text-white shadow-md shadow-blue-500/20 transition disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
         >
           {carregando ? (
             <div className="flex items-center gap-3 pointer-events-none">
               <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-              <span>Orquestrando Agentes de Criação...</span>
+              <span>Gerando Peças Criativas...</span>
             </div>
           ) : (
             <div className="flex items-center gap-3 pointer-events-none">

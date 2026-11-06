@@ -1,15 +1,24 @@
 "use client";
 
-import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Sparkles, Palette, ShieldCheck, Activity, Layers, Bot, ClipboardCheck } from "lucide-react";
+import React from "react";
+import {
+  Activity,
+  Bot,
+  ClipboardCheck,
+  Palette,
+  ShieldCheck,
+} from "lucide-react";
 
 export interface PropriedadesCabecalho {
   conectado?: boolean;
 }
 
-export const Cabecalho: React.FC<PropriedadesCabecalho> = ({ conectado = true }) => {
+export const Cabecalho: React.FC<PropriedadesCabecalho> = ({
+  conectado = true,
+}) => {
   const caminhoAtual = usePathname();
 
   const rotasNavegacao = [
@@ -40,45 +49,43 @@ export const Cabecalho: React.FC<PropriedadesCabecalho> = ({ conectado = true })
   ];
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-[#18375E] bg-[#061226]/95 backdrop-blur-md">
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6 sm:px-8">
-        <Link href="/" className="flex items-center gap-4 transition-opacity hover:opacity-90">
-          <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#C5111E] to-[#A30C17] shadow-lg shadow-[#C5111E]/25 ring-1 ring-white/20">
-            <Layers className="h-6 w-6 text-white" />
-            <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#08172E] ring-1 ring-[#18375E]">
-              <Sparkles className="h-3 w-3 text-[#E83D48]" />
-            </div>
-          </div>
-
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2.5">
-              <span className="text-xl font-bold tracking-tight text-white">
-                Retail
-              </span>
-              <span className="rounded-md bg-[#C5111E]/15 px-2.5 py-0.5 text-xs font-bold tracking-wider text-[#E83D48] ring-1 ring-[#C5111E]/30 uppercase">
-                Creative Engine
-              </span>
-            </div>
-            <p className="text-sm font-medium text-slate-300">
-              Ecossistema Inteligente de Criação & Governança
-            </p>
+    <header className="sticky top-0 z-50 w-full border-b border-white/60 bg-white/75 backdrop-blur-xl shadow-sm transition-all">
+      <div className="mx-auto flex h-20 sm:h-24 max-w-7xl items-center justify-between px-4 sm:px-8 gap-3">
+        <Link
+          href="/"
+          aria-label="Ir para a página inicial do Retail Engine Creative"
+          className="flex items-center gap-3 rounded-xl transition-opacity hover:opacity-95 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-hidden"
+        >
+          <div className="flex items-center">
+            <Image
+              src="/logo-rec.png"
+              alt="Logo Retail Engine Creative"
+              width={320}
+              height={120}
+              priority
+              className="h-12 sm:h-16 w-auto object-contain drop-shadow-xs"
+            />
           </div>
         </Link>
 
-        <nav className="flex items-center gap-2 rounded-2xl border border-[#18375E] bg-[#0A1B33]/90 p-1.5 shadow-inner">
+        <nav
+          aria-label="Navegação Principal"
+          className="hidden md:flex items-center gap-2 rounded-2xl border border-white/70 bg-white/70 backdrop-blur-md p-1.5 shadow-xs"
+        >
           {rotasNavegacao.map((item) => {
             const Icone = item.icone;
             return (
               <Link
                 key={item.nome}
                 href={item.caminho}
-                className={`flex items-center gap-2.5 rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-200 ${
+                aria-current={item.ativo ? "page" : undefined}
+                className={`flex items-center gap-2.5 rounded-xl px-4 py-2.5 text-base font-bold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-hidden ${
                   item.ativo
-                    ? "bg-[#C5111E] text-white shadow-md shadow-[#C5111E]/30"
-                    : "text-slate-300 hover:bg-[#102747] hover:text-white"
+                    ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+                    : "text-slate-600 hover:bg-white hover:text-slate-900"
                 }`}
               >
-                <Icone className="h-4 w-4" />
+                <Icone className="h-4 w-4 shrink-0" />
                 <span>{item.nome}</span>
               </Link>
             );
@@ -86,29 +93,62 @@ export const Cabecalho: React.FC<PropriedadesCabecalho> = ({ conectado = true })
         </nav>
 
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-3 rounded-2xl border border-[#18375E] bg-[#0C203B] px-4 py-2.5 shadow-xs">
-            <div className="relative flex h-3 w-3">
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-2.5 sm:gap-3 rounded-2xl border border-white/70 bg-white/80 backdrop-blur-md px-3.5 py-2 sm:px-4 sm:py-2.5 shadow-xs"
+          >
+            <div className="relative flex h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0">
               {conectado && (
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
               )}
               <span
-                className={`relative inline-flex h-3 w-3 rounded-full ${
-                  conectado ? "bg-emerald-500" : "bg-red-500"
+                className={`relative inline-flex h-3 w-3 sm:h-3.5 sm:w-3.5 rounded-full ${
+                  conectado ? "bg-emerald-500" : "bg-amber-500"
                 }`}
               />
             </div>
             <div className="flex flex-col text-left">
-              <span className="text-sm font-bold text-slate-100">
-                {conectado ? "Motor Conectado" : "Desconectado"}
+              <span className="text-xs sm:text-sm font-black text-slate-900 leading-tight">
+                {conectado ? "Motor Conectado" : "Modo Local"}
               </span>
-              <span className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-                <Activity className="h-3 w-3" />
-                {conectado ? "Serviços Operacionais" : "Falha na Conexão"}
+              <span
+                className={`text-[11px] sm:text-xs font-bold flex items-center gap-1 ${
+                  conectado ? "text-emerald-600" : "text-amber-600"
+                }`}
+              >
+                <Activity className="h-3 w-3 shrink-0" />
+                {conectado ? "Serviços Ativos" : "Simulação Ativa"}
               </span>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Barra de Navegação Mobile / Tablet (Ergonomia em Telas Menores) */}
+      <nav
+        aria-label="Navegação Mobile"
+        className="flex md:hidden items-center justify-around border-t border-slate-200/60 bg-white/80 backdrop-blur-md px-2 py-2 gap-1"
+      >
+        {rotasNavegacao.map((item) => {
+          const Icone = item.icone;
+          return (
+            <Link
+              key={item.nome}
+              href={item.caminho}
+              aria-current={item.ativo ? "page" : undefined}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold transition-all ${
+                item.ativo
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              }`}
+            >
+              <Icone className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{item.nome}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </header>
   );
 };

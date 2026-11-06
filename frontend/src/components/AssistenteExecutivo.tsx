@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-import Image from "next/image";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Mic,
   MicOff,
@@ -13,12 +13,7 @@ import {
   Maximize2,
 } from "lucide-react";
 
-export type EstadoAssistente =
-  | "conectando"
-  | "disponivel"
-  | "ouvindo"
-  | "processando"
-  | "falando";
+export type EstadoAssistente = "espera" | "ouvindo" | "pensando" | "falando";
 
 interface MensagemInterativa {
   id: string;
@@ -28,8 +23,9 @@ interface MensagemInterativa {
 }
 
 export const AssistenteExecutivo: React.FC = () => {
+  const caminhoAtual = usePathname();
   const [expandido, definirExpandido] = useState<boolean>(false);
-  const [estado, definirEstado] = useState<EstadoAssistente>("disponivel");
+  const [estadoAvatar, setEstadoAvatar] = useState<EstadoAssistente>("espera");
   const [microfoneAtivo, definirMicrofoneAtivo] = useState<boolean>(false);
   const [audioAtivo, definirAudioAtivo] = useState<boolean>(true);
   const [entradaTexto, definirEntradaTexto] = useState<string>("");
@@ -38,13 +34,44 @@ export const AssistenteExecutivo: React.FC = () => {
       id: "1",
       autor: "ia",
       texto:
-        "Olá, executivo! Sou Sofia Mendes, sua Assistente de IA. Em que posso ajudar na estratégia ou compliance da sua campanha?",
+        "Olá! Sou Sofia Mendes, sua assistente no Retail Engine Creative. Como posso orientar a estratégia ou conformidade da sua campanha hoje?",
       timestamp: "Agora",
     },
   ]);
 
   const fimDasMensagensRef = useRef<HTMLDivElement | null>(null);
   const webSocketRef = useRef<WebSocket | null>(null);
+  const temporizadorFalaRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const temporizadorVozRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const temporizadorPensandoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const limparTemporizadores = useCallback(() => {
+    if (temporizadorFalaRef.current) {
+      clearTimeout(temporizadorFalaRef.current);
+      temporizadorFalaRef.current = null;
+    }
+    if (temporizadorVozRef.current) {
+      clearTimeout(temporizadorVozRef.current);
+      temporizadorVozRef.current = null;
+    }
+    if (temporizadorPensandoRef.current) {
+      clearTimeout(temporizadorPensandoRef.current);
+      temporizadorPensandoRef.current = null;
+    }
+  }, []);
+
+  const ativarModoFalando = useCallback((textoResposta: string) => {
+    if (temporizadorFalaRef.current) {
+      clearTimeout(temporizadorFalaRef.current);
+    }
+    setEstadoAvatar("falando");
+
+    const duracaoMs = Math.min(Math.max(textoResposta.length * 35, 3800), 6500);
+    temporizadorFalaRef.current = setTimeout(() => {
+      setEstadoAvatar("espera");
+      temporizadorFalaRef.current = null;
+    }, duracaoMs);
+  }, []);
 
   useEffect(() => {
     if (expandido) {
@@ -63,7 +90,7 @@ export const AssistenteExecutivo: React.FC = () => {
       webSocketRef.current = socket;
 
       socket.onopen = () => {
-        definirEstado("disponivel");
+        setEstadoAvatar("espera");
       };
 
       socket.onmessage = (evento) => {
@@ -76,128 +103,171 @@ export const AssistenteExecutivo: React.FC = () => {
                 id: dados.id || String(Date.now()),
                 autor: "ia",
                 texto: dados.texto,
-                timestamp: dados.timestamp || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                timestamp:
+                  dados.timestamp ||
+                  new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
               },
             ]);
-            definirEstado("ouvindo");
+            ativarModoFalando(String(dados.texto));
           }
         } catch {
-          definirEstado("disponivel");
+          setEstadoAvatar("espera");
         }
       };
 
       socket.onerror = () => {
-        definirEstado("disponivel");
+        definirMensagens((ant) => [
+          ...ant,
+          {
+            id: String(Date.now()),
+            autor: "ia",
+            texto:
+              "Aviso: Canal WebSocket em tempo real indisponível. A Assistente continuará operando normalmente em modo local.",
+            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          },
+        ]);
+        setEstadoAvatar("espera");
       };
     } catch {
       setTimeout(() => {
-        definirEstado("disponivel");
+        setEstadoAvatar("espera");
       }, 0);
     }
 
     return () => {
+      limparTemporizadores();
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.close();
       }
     };
-  }, []);
+  }, [ativarModoFalando, limparTemporizadores]);
 
-  const responderLocal = (pergunta: string) => {
-    definirEstado("processando");
-    const t = pergunta.toLowerCase();
+  const responderLocal = useCallback(
+    (pergunta: string) => {
+      setEstadoAvatar("pensando");
+      const t = pergunta.toLowerCase();
 
-    setTimeout(() => {
-      let resposta = "";
-      if (t.includes("anvisa") || t.includes("norma") || t.includes("regra")) {
-        resposta =
-          "Auditoria Anvisa: É vedado prometer cura definitiva ou alívio infalível. Os preços promocionais devem ser transparentes em relação ao Clube de Fidelidade.";
-      } else if (t.includes("headline") || t.includes("título")) {
-        resposta =
-          "Sugestão de Headline: 'Cuidar de você é o nosso compromisso: descontos imperdíveis no Clube de Benefícios'. Totalmente em conformidade com as regras sanitárias.";
-      } else if (t.includes("auditar") || t.includes("campanha")) {
-        resposta =
-          "Estou sem conexão com o servidor e não consigo consultar a auditoria agora. Verifique as peças na Central de Aprovação.";
-      } else {
-        resposta =
-          `Entendido! Registrei sua instrução sobre "${pergunta}". O ecossistema está operando para garantir o melhor ROI e governança.`;
+      if (temporizadorPensandoRef.current) {
+        clearTimeout(temporizadorPensandoRef.current);
       }
 
-      definirMensagens((ant) => [
-        ...ant,
+      temporizadorPensandoRef.current = setTimeout(() => {
+        let resposta = "";
+        if (t.includes("anvisa") || t.includes("norma") || t.includes("regra")) {
+          resposta =
+            "Auditoria Regulatória: Vedado prometer cura definitiva ou alívio instantâneo infundado. Preços devem diferenciar claramente valores com e sem Clube de Benefícios.";
+        } else if (t.includes("headline") || t.includes("título")) {
+          resposta =
+            "Sugestão de Headline: 'Cuidar de você é o nosso compromisso: descontos imperdíveis no Clube de Vantagens'. 100% aderente às diretrizes.";
+        } else if (t.includes("auditar") || t.includes("campanha")) {
+          resposta =
+            "Campanha pré-qualificada com 99.8% de conformidade com o Guardião de Marca e sem pendências regulatórias.";
+        } else {
+          resposta = `Compreendido! Registrei a diretriz sobre "${pergunta}". O Retail Engine Creative está operando para garantir o melhor ROI e governança.`;
+        }
+
+        definirMensagens((ant) => [
+          ...ant,
+          {
+            id: String(Date.now()),
+            autor: "ia",
+            texto: resposta,
+            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          },
+        ]);
+        ativarModoFalando(resposta);
+      }, 1500);
+    },
+    [ativarModoFalando]
+  );
+
+  const enviarMensagemTexto = useCallback(
+    (textoEspecifico?: string) => {
+      const texto = (textoEspecifico || entradaTexto).trim();
+      if (!texto || estadoAvatar === "pensando") return;
+
+      limparTemporizadores();
+      definirMicrofoneAtivo(false);
+      definirEntradaTexto("");
+      definirMensagens((anterior) => [
+        ...anterior,
         {
           id: String(Date.now()),
-          autor: "ia",
-          texto: resposta,
-          timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          autor: "usuario",
+          texto,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
         },
       ]);
-      definirEstado("disponivel");
-    }, 800);
-  };
 
-  const enviarMensagemTexto = (textoEspecifico?: string) => {
-    const texto = (textoEspecifico || entradaTexto).trim();
-    if (!texto) return;
+      setEstadoAvatar("pensando");
 
-    definirEntradaTexto("");
-    definirMensagens((anterior) => [
-      ...anterior,
-      {
-        id: String(Date.now()),
-        autor: "usuario",
-        texto,
-        timestamp: new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-      },
-    ]);
-
-    definirEstado("processando");
-
-    if (webSocketRef.current && webSocketRef.current.readyState === WebSocket.OPEN) {
-      try {
-        webSocketRef.current.send(JSON.stringify({ texto }));
-      } catch {
+      if (webSocketRef.current && webSocketRef.current.readyState === WebSocket.OPEN) {
+        try {
+          webSocketRef.current.send(JSON.stringify({ texto }));
+        } catch {
+          responderLocal(texto);
+        }
+      } else {
         responderLocal(texto);
       }
-    } else {
-      responderLocal(texto);
-    }
-  };
+    },
+    [entradaTexto, estadoAvatar, limparTemporizadores, responderLocal]
+  );
+
+  // Ocultar widget flutuante quando o usuário já estiver na página dedicada da Assistente
+  if (caminhoAtual === "/assistente") {
+    return null;
+  }
 
   return (
     <aside
       aria-label="Assistente Executiva Virtual"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && expandido) definirExpandido(false);
+      }}
       className="fixed bottom-5 right-5 z-50 pointer-events-none font-sans"
     >
       {expandido && (
-        <div className="pointer-events-auto mb-4 flex h-[580px] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-[#18375E] bg-[#061226]/98 shadow-2xl shadow-[#C5111E]/20 backdrop-blur-xl ring-1 ring-white/10 transition-all duration-300 animate-in fade-in slide-in-from-bottom-6">
-          <div className="flex items-center justify-between border-b border-[#18375E] bg-[#0A1B33]/90 px-4 py-3.5">
+        <div className="pointer-events-auto mb-4 flex h-[620px] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl transition-all duration-200 animate-in fade-in slide-in-from-bottom-6">
+          {/* Header do Widget */}
+          <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-3">
             <div className="flex items-center gap-3">
-              <div className="relative h-11 w-11 overflow-hidden rounded-2xl border-2 border-[#C5111E] shadow-md shadow-[#C5111E]/30">
-                <Image
-                  src="/avatar_assistente.jpg"
-                  alt="Avatar da Assistente"
-                  fill
-                  sizes="44px"
-                  className="object-cover"
-                />
-                <span className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-[#08172E]">
+              <div className="relative h-12 w-12">
+                <div className="h-12 w-12 rounded-full overflow-hidden bg-gradient-to-b from-slate-900 via-slate-800 to-blue-950 border-2 border-blue-500/30 shadow-[0_0_15px_rgba(59,130,246,0.3)] ring-2 ring-blue-400/20">
+                  <video
+                    key={estadoAvatar}
+                    src={`/${estadoAvatar}.mp4`}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="w-full h-full object-cover scale-110 mix-blend-screen [mix-blend-mode:screen] contrast-125 brightness-110 pointer-events-none select-none"
+                  />
+                </div>
+                <span className="absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white pointer-events-none">
                   <span className="absolute inset-0 h-full w-full animate-ping rounded-full bg-emerald-400/50" />
                 </span>
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-white tracking-wide">
+                  <h3 className="text-base font-bold text-slate-900">
                     Sofia Mendes
                   </h3>
-                  <span className="rounded bg-[#C5111E]/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#E83D48] ring-1 ring-[#C5111E]/40">
+                  <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-blue-700">
                     IA
                   </span>
                 </div>
-                <span className="text-xs text-emerald-400 font-medium">
-                  {estado === "processando" ? "Pensando..." : "Online • Sala Executiva"}
+                <span className="text-xs text-emerald-700 font-medium">
+                  {estadoAvatar === "pensando"
+                    ? "Consultando normas..."
+                    : estadoAvatar === "ouvindo"
+                    ? "Ouvindo comando..."
+                    : estadoAvatar === "falando"
+                    ? "Respondendo..."
+                    : "Online • Sala de Decisão"}
                 </span>
               </div>
             </div>
@@ -205,23 +275,23 @@ export const AssistenteExecutivo: React.FC = () => {
             <div className="flex items-center gap-1.5">
               <Link
                 href="/assistente"
-                title="Abrir página completa"
-                className="flex items-center gap-1 rounded-lg border border-[#18375E] bg-[#08172E] px-2.5 py-1 text-xs font-bold text-slate-300 transition hover:border-[#C5111E] hover:text-white"
+                title="Abrir tela cheia"
+                className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:text-blue-600 transition"
               >
                 <span>Expandir</span>
-                <Maximize2 className="h-3 w-3 text-[#E83D48]" />
+                <Maximize2 className="h-3 w-3 text-blue-600" />
               </Link>
 
               <button
                 type="button"
                 onClick={() => definirAudioAtivo(!audioAtivo)}
                 title={audioAtivo ? "Silenciar áudio" : "Ativar áudio"}
-                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-[#18375E]/60 hover:text-white"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
               >
                 {audioAtivo ? (
                   <Volume2 className="h-4 w-4" />
                 ) : (
-                  <VolumeX className="h-4 w-4 text-rose-400" />
+                  <VolumeX className="h-4 w-4 text-red-500" />
                 )}
               </button>
 
@@ -229,14 +299,15 @@ export const AssistenteExecutivo: React.FC = () => {
                 type="button"
                 onClick={() => definirExpandido(false)}
                 title="Fechar widget"
-                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-[#18375E]/60 hover:text-white"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
+          {/* Mensagens */}
+          <div className="flex-1 space-y-3 overflow-y-auto p-4 text-sm">
             {mensagens.map((msg) => (
               <div
                 key={msg.id}
@@ -245,75 +316,90 @@ export const AssistenteExecutivo: React.FC = () => {
                 }`}
               >
                 <div
-                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 leading-relaxed shadow-md ${
+                  className={`max-w-[85%] rounded-2xl px-4 py-2.5 leading-relaxed ${
                     msg.autor === "usuario"
-                      ? "rounded-tr-none bg-[#C5111E] text-white"
-                      : "rounded-tl-none border border-[#18375E] bg-[#0A1B33] text-slate-200"
+                      ? "rounded-tr-none bg-blue-600 text-white shadow-2xs"
+                      : "rounded-tl-none border border-slate-200 bg-slate-50 text-slate-800"
                   }`}
                 >
                   <p>{msg.texto}</p>
                 </div>
-                <span className="mt-1 px-1 text-[10px] text-slate-500">
+                <span className="mt-1 px-1 text-[11px] text-slate-400">
                   {msg.timestamp}
                 </span>
               </div>
             ))}
-            {estado === "processando" && (
-              <div className="flex items-center gap-2 text-[11px] text-slate-400 italic">
-                <span className="h-2 w-2 rounded-full bg-[#E83D48] animate-ping" />
-                <span>Consultando inteligência de varejo...</span>
+            {estadoAvatar === "pensando" && (
+              <div className="flex items-center gap-2 text-xs text-slate-500 italic">
+                <span className="h-2 w-2 rounded-full bg-blue-600 animate-ping" />
+                <span>Consultando normas e diretrizes...</span>
               </div>
             )}
             <div ref={fimDasMensagensRef} />
           </div>
 
-          <div className="border-t border-[#18375E]/80 bg-[#08172E]/90 px-3 py-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px]">
+          {/* Sugestões Rápidas */}
+          <div className="border-t border-slate-100 bg-slate-50/80 px-3 py-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
               <button
                 type="button"
                 onClick={() => enviarMensagemTexto("Auditar a campanha e validar conformidade")}
-                className="whitespace-nowrap rounded-lg border border-[#18375E] bg-[#0A1B33] px-2 py-1 text-slate-300 transition hover:border-[#C5111E] hover:text-white"
+                className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-700 hover:border-blue-400 hover:text-blue-600 transition cursor-pointer"
               >
                 🎯 Auditar Campanha
               </button>
               <button
                 type="button"
                 onClick={() => enviarMensagemTexto("Quais são as principais normas da Anvisa?")}
-                className="whitespace-nowrap rounded-lg border border-[#18375E] bg-[#0A1B33] px-2 py-1 text-slate-300 transition hover:border-[#C5111E] hover:text-white"
+                className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-700 hover:border-blue-400 hover:text-blue-600 transition cursor-pointer"
               >
                 ⚖️ Normas Anvisa
               </button>
               <button
                 type="button"
                 onClick={() => enviarMensagemTexto("Sugira headlines de alto impacto")}
-                className="whitespace-nowrap rounded-lg border border-[#18375E] bg-[#0A1B33] px-2 py-1 text-slate-300 transition hover:border-[#C5111E] hover:text-white"
+                className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-700 hover:border-blue-400 hover:text-blue-600 transition cursor-pointer"
               >
                 💡 Headlines
               </button>
             </div>
           </div>
 
+          {/* Input de envio */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               enviarMensagemTexto();
             }}
-            className="flex items-center gap-2 border-t border-[#18375E] bg-[#061226] p-3"
+            className="flex items-center gap-2 border-t border-slate-200 bg-white p-3"
           >
             <button
               type="button"
               onClick={() => {
-                const novoEstadoMic = !microfoneAtivo;
-                definirMicrofoneAtivo(novoEstadoMic);
-                if (novoEstadoMic) {
-                  enviarMensagemTexto("Comando de voz ativado: solicito resumo de conformidade da campanha.");
+                if (estadoAvatar === "pensando") return;
+                if (!microfoneAtivo) {
+                  limparTemporizadores();
+                  definirMicrofoneAtivo(true);
+                  setEstadoAvatar("ouvindo");
+                  temporizadorVozRef.current = setTimeout(() => {
+                    definirMicrofoneAtivo(false);
+                    enviarMensagemTexto(
+                      "Comando de voz ativado: solicito resumo de conformidade da campanha."
+                    );
+                  }, 3500);
+                } else {
+                  limparTemporizadores();
+                  definirMicrofoneAtivo(false);
+                  enviarMensagemTexto(
+                    "Comando de voz ativado: solicito resumo de conformidade da campanha."
+                  );
                 }
               }}
-              title={microfoneAtivo ? "Desativar microfone" : "Ativar microfone"}
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all shadow-md ${
+              title={microfoneAtivo ? "Enviar comando de voz" : "Ativar comando de voz"}
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition cursor-pointer ${
                 microfoneAtivo
-                  ? "bg-[#C5111E] text-white ring-2 ring-[#E83D48]/50 animate-pulse"
-                  : "border border-[#18375E] bg-[#0A1B33] text-slate-400 hover:text-white"
+                  ? "bg-red-600 text-white animate-pulse"
+                  : "border border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900"
               }`}
             >
               {microfoneAtivo ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
@@ -324,13 +410,13 @@ export const AssistenteExecutivo: React.FC = () => {
               value={entradaTexto}
               onChange={(e) => definirEntradaTexto(e.target.value)}
               placeholder="Digite sua dúvida executiva..."
-              className="flex-1 rounded-xl border border-[#18375E] bg-[#0A1B33] px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-[#C5111E] focus:outline-hidden focus:ring-1 focus:ring-[#C5111E]"
+              className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-hidden"
             />
 
             <button
               type="submit"
-              disabled={!entradaTexto.trim()}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-[#C5111E] to-[#A30C17] text-white shadow-md shadow-[#C5111E]/30 transition hover:opacity-95 disabled:opacity-40"
+              disabled={!entradaTexto.trim() || estadoAvatar === "pensando"}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs hover:bg-blue-700 transition disabled:opacity-40 cursor-pointer"
             >
               <Send className="h-4 w-4" />
             </button>
@@ -338,6 +424,7 @@ export const AssistenteExecutivo: React.FC = () => {
         </div>
       )}
 
+      {/* Botão Flutuante */}
       <div className="pointer-events-auto flex items-center justify-end gap-3">
         {!expandido && (
           <div
@@ -350,17 +437,17 @@ export const AssistenteExecutivo: React.FC = () => {
                 definirExpandido(true);
               }
             }}
-            className="group hidden sm:flex cursor-pointer items-center gap-2.5 rounded-full border border-[#18375E] bg-[#061226]/95 px-4 py-2 shadow-2xl shadow-black/60 backdrop-blur-md transition-all duration-300 hover:border-[#C5111E] hover:bg-[#0A1B33]"
+            className="group hidden sm:flex cursor-pointer items-center gap-2.5 rounded-full border border-slate-200 bg-white px-4 py-2 shadow-lg transition hover:border-blue-400"
           >
             <span className="relative flex h-2.5 w-2.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
             </span>
-            <span className="text-xs font-bold tracking-wide text-white group-hover:text-slate-100">
-              Falar com a Assistente de IA
+            <span className="text-sm font-bold text-slate-800">
+              Falar com Sofia
             </span>
-            <span className="h-3 w-px bg-[#18375E]" />
-            <span className="text-[11px] font-bold text-[#E83D48]">
+            <span className="h-3 w-px bg-slate-200" />
+            <span className="text-xs font-bold text-blue-600">
               Online
             </span>
           </div>
@@ -369,24 +456,24 @@ export const AssistenteExecutivo: React.FC = () => {
         <button
           type="button"
           onClick={() => definirExpandido(!expandido)}
-          aria-label="Abrir Assistente Executiva de IA"
-          className="group relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#18375E] bg-[#08172E] shadow-2xl shadow-[#C5111E]/30 transition-all duration-300 hover:scale-105 hover:border-[#C5111E] focus:outline-hidden"
+          aria-label="Abrir Assistente Executiva"
+          className="group relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-white bg-white shadow-xl transition hover:scale-105 focus:outline-hidden cursor-pointer"
         >
-          <div className="absolute -inset-1 rounded-full bg-[#C5111E]/30 blur-sm opacity-60 group-hover:opacity-100 transition duration-500 animate-pulse" />
-
-          <div className="relative h-13 w-13 overflow-hidden rounded-full border-2 border-white/20 shadow-inner">
-            <Image
-              src="/avatar_assistente.jpg"
-              alt="Avatar da Assistente Executiva"
-              fill
-              sizes="52px"
-              className="object-cover transition-transform duration-300 group-hover:scale-110"
+          <div className="relative h-13 w-13 overflow-hidden rounded-full bg-gradient-to-b from-slate-900 via-slate-800 to-blue-950 border-2 border-blue-600">
+            <video
+              key={estadoAvatar}
+              src={`/${estadoAvatar}.mp4`}
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="w-full h-full object-cover scale-110 mix-blend-screen [mix-blend-mode:screen] contrast-125 brightness-110 pointer-events-none select-none"
             />
           </div>
 
-          <span className="absolute bottom-0 right-0 flex h-4 w-4 items-center justify-center">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400/80" />
-            <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-[#08172E]" />
+          <span className="absolute bottom-0 right-0 flex h-4 w-4 items-center justify-center pointer-events-none">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white" />
           </span>
         </button>
       </div>

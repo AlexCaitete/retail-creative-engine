@@ -36,8 +36,8 @@ export const StatusMotor: React.FC<PropriedadesStatusMotor> = ({
   const etapas: EtapaMotor[] = [
     {
       id: 1,
-      nome: "Análise de Dados de Clientes",
-      descricaoFuncao: "Mapeamento de preferências, histórico de compras do programa de benefícios e tendências do varejo.",
+      nome: "Dados de Clientes",
+      descricaoFuncao: "Preferências e histórico de consumo do programa de fidelidade.",
       icone: <Search className="h-5 w-5" />,
       estado:
         etapaAtual > 1
@@ -51,8 +51,8 @@ export const StatusMotor: React.FC<PropriedadesStatusMotor> = ({
     },
     {
       id: 2,
-      nome: "Auditoria de Conteúdo & Sentimento",
-      descricaoFuncao: "Avaliação do tom de comunicação, empatia e clareza da mensagem ao consumidor.",
+      nome: "Auditoria & Sentimento",
+      descricaoFuncao: "Avaliação do tom de comunicação, empatia e clareza.",
       icone: <HeartHandshake className="h-5 w-5" />,
       estado:
         etapaAtual > 2
@@ -66,8 +66,8 @@ export const StatusMotor: React.FC<PropriedadesStatusMotor> = ({
     },
     {
       id: 3,
-      nome: "Planejador de Campanhas",
-      descricaoFuncao: "Estruturação de títulos de alto impacto, chamadas de ação e mensagens de valor.",
+      nome: "Planejador de Copy",
+      descricaoFuncao: "Formulação de títulos de impacto e chamadas para ação.",
       icone: <Lightbulb className="h-5 w-5" />,
       estado:
         etapaAtual > 3
@@ -82,7 +82,7 @@ export const StatusMotor: React.FC<PropriedadesStatusMotor> = ({
     {
       id: 4,
       nome: "Sintetizador Visual",
-      descricaoFuncao: "Composição gráfica e renderização dos criativos nos formatos solicitados.",
+      descricaoFuncao: "Composição gráfica e renderização nos formatos escolhidos.",
       icone: <Palette className="h-5 w-5" />,
       estado:
         etapaAtual > 4
@@ -97,7 +97,7 @@ export const StatusMotor: React.FC<PropriedadesStatusMotor> = ({
     {
       id: 5,
       nome: "Guardião de Marca",
-      descricaoFuncao: "Verificação rigorosa de normas regulatórias do setor e integridade da identidade visual.",
+      descricaoFuncao: "Validação estrita de conformidade sanitária e regras de marca.",
       icone: <ShieldCheck className="h-5 w-5" />,
       estado:
         etapaAtual >= 5 && !emExecucao
@@ -117,54 +117,54 @@ export const StatusMotor: React.FC<PropriedadesStatusMotor> = ({
       : Math.min(Math.round(((etapaAtual - 1 + (emExecucao ? 0.5 : 1)) / 5) * 100), 95);
 
   return (
-    <div className="rounded-3xl border border-[#18375E] bg-[#0D213A]/95 p-8 shadow-2xl backdrop-blur-md">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#18375E] pb-5">
+    <div className="rounded-[2rem] border border-white/60 bg-white/70 backdrop-blur-xl p-8 sm:p-12 shadow-2xl">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
         <div className="flex items-center gap-3.5">
           <div
             className={`flex h-11 w-11 items-center justify-center rounded-2xl text-white transition-all duration-300 ${
               emExecucao
-                ? "bg-[#C5111E] shadow-lg shadow-[#C5111E]/30"
-                : "bg-[#18375E]"
+                ? "bg-blue-600 shadow-sm shadow-blue-500/30"
+                : "bg-slate-800"
             }`}
           >
             {emExecucao ? (
               <Loader2 className="h-6 w-6 animate-spin" />
             ) : (
-              <Activity className="h-6 w-6 text-slate-200" />
+              <Activity className="h-6 w-6 text-white" />
             )}
           </div>
           <div>
-            <h3 className="text-lg font-bold text-white flex items-center gap-2.5">
-              Progresso do Motor de Criação
+            <h3 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2.5">
+              Progresso da Orquestração
               {emExecucao && (
-                <span className="inline-flex items-center rounded-full bg-[#C5111E]/20 px-3 py-1 text-xs font-bold text-[#E83D48]">
-                  Em Execução
+                <span className="inline-flex items-center rounded-full bg-blue-100 px-3 py-0.5 text-xs font-bold text-blue-700">
+                  Processando
                 </span>
               )}
               {etapaAtual >= 5 && !emExecucao && (
-                <span className="inline-flex items-center rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-400">
+                <span className="inline-flex items-center rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-700">
                   Concluído
                 </span>
               )}
             </h3>
-            <p className="text-sm text-slate-300">
-              Acompanhamento em tempo real da orquestração dos módulos criativos
+            <p className="text-sm text-slate-500">
+              Pipeline de agentes executando em paralelo com verificação regulatória contínua.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="text-sm font-semibold text-slate-300">Status Geral:</span>
-          <span className="rounded-xl border border-[#18375E] bg-[#08172E] px-4 py-1.5 font-mono text-sm font-bold text-emerald-400">
+          <span className="text-sm font-semibold text-slate-600">Conclusão:</span>
+          <span className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-1.5 font-mono text-base font-bold text-emerald-700">
             {porcentagemProgresso}%
           </span>
         </div>
       </div>
 
       <div className="mt-6">
-        <div className="h-3 w-full overflow-hidden rounded-full bg-[#08172E]">
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#C5111E] to-[#E83D48] transition-all duration-500"
+            className="h-full rounded-full bg-blue-600 transition-all duration-500"
             style={{ width: `${porcentagemProgresso}%` }}
           />
         </div>
@@ -180,10 +180,10 @@ export const StatusMotor: React.FC<PropriedadesStatusMotor> = ({
               key={etapa.id}
               className={`relative flex flex-col justify-between rounded-2xl border p-4 transition-all duration-200 ${
                 estaAtivo
-                  ? "border-[#C5111E] bg-[#C5111E]/15 shadow-md shadow-[#C5111E]/20"
+                  ? "border-blue-600 bg-blue-50/60 shadow-sm"
                   : estaConcluido
-                  ? "border-[#18375E] bg-[#0A1B33]/90"
-                  : "border-[#122744] bg-[#08172E]/60 opacity-65"
+                  ? "border-emerald-200 bg-emerald-50/40"
+                  : "border-slate-200 bg-slate-50/60 opacity-70"
               }`}
             >
               <div>
@@ -191,10 +191,10 @@ export const StatusMotor: React.FC<PropriedadesStatusMotor> = ({
                   <div
                     className={`flex h-8 w-8 items-center justify-center rounded-xl text-sm font-bold ${
                       estaAtivo
-                        ? "bg-[#C5111E] text-white animate-pulse"
+                        ? "bg-blue-600 text-white"
                         : estaConcluido
-                        ? "bg-emerald-500/20 text-emerald-400"
-                        : "bg-[#18375E] text-slate-300"
+                        ? "bg-emerald-600 text-white"
+                        : "bg-slate-200 text-slate-600"
                     }`}
                   >
                     {etapa.icone}
@@ -202,12 +202,12 @@ export const StatusMotor: React.FC<PropriedadesStatusMotor> = ({
 
                   <span className="text-xs font-mono font-semibold">
                     {estaConcluido ? (
-                      <span className="flex items-center gap-1 text-emerald-400">
+                      <span className="flex items-center gap-1 text-emerald-700 font-bold">
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         {etapa.duracao}
                       </span>
                     ) : estaAtivo ? (
-                      <span className="flex items-center gap-1 text-[#E83D48]">
+                      <span className="flex items-center gap-1 text-blue-700 font-bold">
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         Ativo
                       </span>
@@ -222,12 +222,12 @@ export const StatusMotor: React.FC<PropriedadesStatusMotor> = ({
 
                 <div className="mt-3">
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Módulo 0{etapa.id}
+                    Etapa 0{etapa.id}
                   </span>
-                  <h4 className="text-sm font-bold text-white line-clamp-1 mt-0.5">
+                  <h4 className="text-base font-bold text-slate-900 line-clamp-1 mt-0.5">
                     {etapa.nome}
                   </h4>
-                  <p className="mt-1.5 text-xs text-slate-300 leading-relaxed line-clamp-2">
+                  <p className="mt-1 text-xs sm:text-sm text-slate-500 leading-relaxed line-clamp-2">
                     {etapa.descricaoFuncao}
                   </p>
                 </div>

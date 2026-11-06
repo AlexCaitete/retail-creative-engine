@@ -1,0 +1,92 @@
+[
+  {
+    "id": "doc-rdc-44",
+    "nome": "RDC-44-2009-ANVISA-Boas-Praticas-Farmaceuticas.pdf",
+    "categoria": "ANVISA / Sanitário",
+    "tamanho": "168 KB",
+    "dataUpload": "02/11/2026",
+    "fragmentosVetoriais": 54,
+    "status": "Indexado",
+    "resumoRegra": "RDC nº 44/2009 ANVISA: Estabelece Boas Práticas Farmacêuticas, vedando a promoção de medicamentos sem orientação sanitária e exigindo aviso de consulta ao farmacêutico.",
+    "termosGatilhoProibidos": [
+      "sem receita",
+      "dispensa médico",
+      "dispensa farmacêutico",
+      "automedicação",
+      "uso livre sem risco"
+    ],
+    "artigoReferencia": "RDC nº 44/2009 ANVISA - Art. 40 e Boas Práticas de Dispensação"
+  },
+  {
+    "id": "doc-1",
+    "nome": "RDC-96-ANVISA-Propaganda-Medicamentos.pdf",
+    "categoria": "ANVISA / Sanitário",
+    "tamanho": "142 KB",
+    "dataUpload": "02/11/2026",
+    "fragmentosVetoriais": 48,
+    "status": "Indexado",
+    "resumoRegra": "RDC nº 96/2008 ANVISA: Proibição estrita de promessas curativas infundadas, termos milagrosos ou garantia absoluta de resultados, e obrigatoriedade de advertências legais.",
+    "termosGatilhoProibidos": [
+      "cura",
+      "curar",
+      "milagroso",
+      "milagrosa",
+      "milagre",
+      "infalível",
+      "revolucionário",
+      "100% garantido",
+      "sem efeitos colaterais",
+      "elimina qualquer doença",
+      "efeito imediato garantido"
+    ],
+    "artigoReferencia": "RDC nº 96/2008 ANVISA - Art. 4º e Art. 8º (Propaganda de Medicamentos)"
+  },
+  {
+    "id": "doc-2",
+    "nome": "Diretrizes-Clube-Fidelidade-Precos.txt",
+    "categoria": "Preços & Promoções",
+    "tamanho": "38 KB",
+    "dataUpload": "28/10/2026",
+    "fragmentosVetoriais": 16,
+    "status": "Indexado",
+    "resumoRegra": "Transparência nos preços regulares vs. descontos exclusivos do programa de fidelidade no Instagram, E-commerce e PDV. Proibido anunciar 'grátis sem condição'.",
+    "termosGatilhoProibidos": [
+      "tudo grátis",
+      "100% grátis sem cadastro",
+      "preço secreto"
+    ],
+    "artigoReferencia": "Código de Defesa do Consumidor (Art. 31) & Manual Clube de Fidelidade"
+  },
+  {
+    "id": "doc-3",
+    "nome": "Manual-Identidade-Tom-de-Voz.md",
+    "categoria": "Tom de Voz & Marca",
+    "tamanho": "54 KB",
+    "dataUpload": "20/10/2026",
+    "fragmentosVetoriais": 24,
+    "status": "Indexado",
+    "resumoRegra": "Comunicação acolhedora e preventiva do Retail Engine Creative, evitando alarmismo, preservando a integridade do logotipo sem distorções e garantindo avisos legais legíveis.",
+    "termosGatilhoProibidos": [
+      "você corre perigo",
+      "urgência médica",
+      "compre antes que adoeça"
+    ],
+    "artigoReferencia": "Manual de Identidade Visual & Governança Retail Engine Creative v2.0"
+  },
+  {
+    "id": "doc-4",
+    "nome": "Restricoes-Dermocosmeticos-Promessas.pdf",
+    "categoria": "Dermocosméticos",
+    "tamanho": "89 KB",
+    "dataUpload": "01/11/2026",
+    "fragmentosVetoriais": 32,
+    "status": "Indexado",
+    "resumoRegra": "Diferenciação clara entre cuidados estéticos de hidratação/renovação e tratamentos terapêuticos dermatológicos invasivos.",
+    "termosGatilhoProibidos": [
+      "rejuvenescimento definitivo",
+      "substitui cirurgia",
+      "apaga rugas em 1 hora"
+    ],
+    "artigoReferencia": "Guia ANVISA de Publicidade de Cosméticos e Higiene Pessoal"
+  }
+]
