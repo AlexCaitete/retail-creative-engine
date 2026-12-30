@@ -20,6 +20,16 @@
 
 ---
 
+## 🖼️ Interface da Plataforma
+
+<div align="center">
+  <img src="docs/estudio-criacao.png" alt="Estúdio de Criação do Retail Creative Engine" width="100%" />
+  <br />
+  <sub>Estúdio de Criação — Orquestração multi-agente de briefings e prévia criativa</sub>
+</div>
+
+---
+
 ## ⭐ Destaques de Engenharia
 
 - **Compliance em duas camadas (defesa em profundidade):** regras determinísticas (`regras_compliance.py`) sempre executam primeiro e bloqueiam violações sem possibilidade de reversão pela IA; a análise semântica com **banco vetorial (Anvisa)** e **Google Gemini** atua apenas de forma aditiva.
@@ -28,6 +38,7 @@
 - **Pronto para rodar e testar:** `docker compose up --build` com *health check* ativo (`GET /health`), prévia SVG instantânea sem exigir chave de API e suíte de testes unitários isolada em banco temporário.
 
 ---
+
 
 ## 🎯 Visão Geral e Regras de Negócio
 
