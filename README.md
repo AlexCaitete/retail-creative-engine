@@ -1,229 +1,166 @@
-# Retail Creative Engine - Documentação Técnica e README
+<div align="center">
 
-## 1. Visão Geral e Finalidade do Projeto
+# 🚀 Retail Creative Engine
 
-O **Retail Creative Engine** é um ecossistema inteligente de criação, automação e governança voltado para o varejo (com forte ênfase no setor farmacêutico). O objetivo principal da plataforma é agilizar a geração de campanhas de marketing multicanal (redes sociais, WhatsApp, etc.) garantindo rigor absoluto na conformidade regulatória (como as normas da Anvisa) e consistência total de marca em escala industrial.
+**Plataforma multi-agente em Python (FastAPI) e Next.js para criação, auditoria regulatória e governança de campanhas de varejo em tempo real.**
 
----
+![Python 3.11+](https://img.shields.io/badge/Python_3.11+-161B22?style=for-the-badge&logo=python&logoColor=00E676)
+![FastAPI](https://img.shields.io/badge/FastAPI-161B22?style=for-the-badge&logo=fastapi&logoColor=00E676)
+![Next.js](https://img.shields.io/badge/Next.js-161B22?style=for-the-badge&logo=nextdotjs&logoColor=00E676)
+![TypeScript](https://img.shields.io/badge/TypeScript-161B22?style=for-the-badge&logo=typescript&logoColor=00E676)
+![MCP](https://img.shields.io/badge/MCP_Multi--Agent-161B22?style=for-the-badge&logoColor=00E676)
+![SQLite](https://img.shields.io/badge/SQLite_Auditoria-161B22?style=for-the-badge&logo=sqlite&logoColor=00E676)
+![Docker](https://img.shields.io/badge/Docker_Compose-161B22?style=for-the-badge&logo=docker&logoColor=00E676)
 
-## 2. Tecnologias Utilizadas e Planejadas
+[Destaques](#-destaques-de-engenharia) • [Arquitetura](#-arquitetura-e-agentes) • [Governança](#-governança-e-máquina-de-estados) • [Endpoints](#-endpoints-da-api) • [Como Executar](#-como-executar) • [Testes](#-testes-automatizados) • [Contribuidores](#-contribuidores)
 
-### Tecnologias Implementadas (Stack Atual)
+</div>
 
-- **Front-end:** Next.js (React), TypeScript, Tailwind CSS, WebSockets nativos para comunicação em tempo real.
-- **Back-end:** Python, FastAPI (Framework assíncrono de alta performance), Uvicorn (Servidor ASGI), Pydantic v2 (Validação de dados e tipagem estrita).
-- **Comunicação em Tempo Real:** WebSockets (`/api/v1/stream/assistente-executivo`) para interação bidirecional com o assistente inteligente.
-- **Controle de Versão & Qualidade:** Git, GitHub (branch `feature/agente-orquestrador-backend`), Linter (ESLint).
-- **Docker & DevOps:** Dockerfile do back-end (Python/FastAPI), Dockerfile multi-stage do front-end (Next.js standalone) e `docker-compose.yml` que sobe tudo com um único comando, com _health check_.
-- **Persistência da Governança:** SQLite (peças, estados e trilha de auditoria), em `backend/dados/governanca.db`, com volume próprio no Docker.
-- **IA Generativa de Imagens:** Integração com a API Google Gemini (Nano Banana, configurável), acionada sob demanda pelo `AgenteSinteseVisual`.
-
-### Tecnologias e Módulos Futuros (Próximas Fases)
-
-- **Banco de Dados Relacional:** PostgreSQL para ambientes com múltiplos usuários.
-- **Banco de Dados Vetorial:** ChromaDB ou Qdrant para busca semântica de regulamentações da Anvisa.
-- **IA Generativa de Imagens (expansão):** Suporte a provedores adicionais além do Google Gemini e composição automática da arte final sobre a imagem gerada.
-- **Protocolo MCP (_Model Context Protocol_):** Padronização oficial da comunicação e descoberta de ferramentas entre os agentes.
+> **Contexto do Projeto:** Solução desenvolvida em equipe para participação em um **hackathon**, com o objetivo de resolver um desafio real de automação criativa multicanal com rigor de conformidade regulatória no varejo.
 
 ---
 
-## 3. Arquitetura do Sistema e Agentes
+## ⭐ Destaques de Engenharia
+
+- **Compliance em duas camadas (defesa em profundidade):** regras determinísticas (`regras_compliance.py`) sempre executam primeiro e bloqueiam violações sem possibilidade de reversão pela IA; a análise semântica com **banco vetorial (Anvisa)** e **Google Gemini** atua apenas de forma aditiva.
+- **Trilha de auditoria imutável no SQLite:** máquina de estados aplicada no back-end (sem pular etapas) protegida por **gatilhos (`triggers`) no SQLite** que impedem `UPDATE` ou `DELETE` nos registros históricos de aprovação.
+- **Orquestração multi-agente com MCP + aprendizado contínuo:** coordenação estruturada via **Model Context Protocol (MCP)** e atualização de previsões de CTR/conversão por **suavização bayesiana**, com ajuste automático da mecânica promocional após comprovação estatística.
+- **Pronto para rodar e testar:** `docker compose up --build` com *health check* ativo (`GET /health`), prévia SVG instantânea sem exigir chave de API e suíte de testes unitários isolada em banco temporário.
+
+---
+
+## 🎯 Visão Geral e Regras de Negócio
+
+O **Retail Creative Engine** automatiza a geração de campanhas multicanal (redes sociais, WhatsApp e formatos digitais) para o varejo — com forte ênfase em requisitos sanitários e regulatórios (normas da Anvisa) — conectando inteligência comportamental, geração criativa, síntese visual e aprovação humana auditável.
+
+### Regras de Negócio Centrais
+1. **Conformidade sanitária obrigatória:** nenhuma peça é exportada sem aprovação humana registrada; peças com termos vetados nascem bloqueadas e não podem ser aprovadas.
+2. **Transparência de ofertas:** peças promocionais (percentual, preço, *"Leve X Pague Y"*, frete grátis ou desconto) sem condições explícitas no briefing geram alerta automático para o revisor.
+3. **Validação estrita de entrada:** toda orquestração exige nome de campanha válido e ao menos um canal de distribuição, com validações tipadas em **Pydantic v2** e mensagens claras em português.
+4. **Padronização de domínio em português:** código, rotas, contratos de dados e mensagens de exceção seguem nomenclatura consistente em português.
+
+---
+
+## 🧩 Arquitetura e Agentes
+
+O projeto adota uma **arquitetura modular orientada a agentes** com separação clara entre front-end (**Next.js**), API assíncrona (**FastAPI** + **WebSockets**), camada de orquestração (**MCP**), serviços especializados e persistência (**SQLite** + **banco vetorial Anvisa**).
 
 ```mermaid
-graph TD
-    Client[Cliente / Front-end Next.js] -->|HTTP POST / WebSocket| Controller[FastAPI Controller / main.py]
-    Controller --> Orchestrator[Agente Orquestrador]
+flowchart TD
+    UI[Front-end Next.js / Estúdio & Aprovações] -->|HTTP REST / WebSocket| API[FastAPI Controller - main.py]
+    API --> WS[ServicoChatAssistente - WebSocket]
+    API --> ORQ[AgenteOrquestrador - MCP]
 
-    subgraph Ecossistema de Agentes
-        Orchestrator --> Analise[Agente Análise Comportamental]
-        Analise --> Copy[Agente Copywriting]
-        Orchestrator --> Copy
-        Orchestrator --> Design[Agente Design]
-        Orchestrator --> Compliance[Agente Compliance]
-        Orchestrator --> Sintese[Agente Síntese Visual]
-        Orchestrator --> Otimizacao[Agente Otimização Contínua]
-    end
+    ORQ --> AC[AgenteAnaliseComportamental]
+    ORQ --> CW[AgenteCopywriting]
+    ORQ --> DG[AgenteDesign]
+    ORQ --> CP[AgenteCompliance]
+    ORQ --> SV[AgenteSinteseVisual]
+    ORQ --> OC[AgenteOtimizacaoContinua]
 
-    Historico[(Histórico de Compras e Sazonalidade)] --> Analise
-    Copy --> Audit[Auditoria de Conteúdo]
-    Design --> Audit
-    Compliance --> Audit
-    Audit --> Sintese
-    Sintese -.->|Sob demanda| Gemini[API de Imagens Google Gemini]
-
-    Sintese --> Response[Resposta Consolidada / API]
-    Metricas[Métricas Pós-Publicação] --> Otimizacao
-    Otimizacao -.->|Aprendizado: ajuste de destaque e previsão| Orchestrator
-    Controller -.->|Tempo Real| Chat[Servico Chat Assistente]
+    AC -.-> HIST[(Histórico de Compras & Sazonalidade)]
+    CP -.-> VEC[(Banco Vetorial Anvisa)]
+    CP -.-> GEM[API Google Gemini]
+    SV -.->|Sob demanda| GEM
+    ORQ --> GOV[ServicoGovernanca]
+    GOV --> DB[(SQLite governanca.db + Triggers)]
 ```
+
+### Camadas da Aplicação
+- **Controller (`main.py`):** rotas REST e canal WebSocket com tratamento descritivo de exceções (`404`, `409`, `422`, `502`, `503`).
+- **Schemas / DTOs (Pydantic v2):** contratos rigorosos de entrada e saída (`RequisicaoBriefing`, `FormatoCanal`, payloads de governança e métricas).
+- **Orquestração & Services (`app/agents/` e `app/services/`):** agentes especializados coordenados via MCP, regras determinísticas de compliance, suavização bayesiana e máquina de estados da governança.
+- **Persistência (`backend/dados/governanca.db` + base vetorial):** SQLite com volume Docker dedicado para peças e trilha imutável de auditoria, histórico comportamental em JSON e banco vetorial para consultas regulatórias da Anvisa.
+
+### Mapa de Agentes e Serviços
+
+| Módulo | Responsabilidade Principal |
+| :--- | :--- |
+| **`AgenteOrquestrador`** | Coordena o ciclo de vida do briefing via MCP, mantém o contexto estratégico da sessão e dispara os agentes em cadeia. |
+| **`AgenteAnaliseComportamental`** | Identifica segmento de público, calcula oportunidade sazonal por categoria, lista datas comerciais (próximos 60 dias) e recomenda canais/horários. |
+| **`AgenteCopywriting`** | Gera `titulo_principal`, texto de apoio e CTAs adaptados para cada canal e formato. |
+| **`AgenteDesign`** | Define proporções (Feed 1:1, Stories 9:16), paleta de cores e elementos obrigatórios de layout. |
+| **`AgenteCompliance`** | Executa auditoria em duas camadas: regras determinísticas + validação semântica (banco vetorial Anvisa / Gemini). Nunca homologa automaticamente. |
+| **`AgenteSinteseVisual`** | Constrói prompt positivo/negativo sanitário, gera prévia **SVG instantânea** e cria imagem base sob demanda via Google Gemini. |
+| **`AgenteOtimizacaoContinua`** | Atualiza previsões de CTR e conversão via **suavização bayesiana** e substitui automaticamente a mecânica promocional quando identifica ganho estimado de 15% ou mais (mínimo de 3 publicações). |
+| **`ServicoGovernanca`** | Controla a máquina de estados das peças, aprovação humana obrigatória, exportação bloqueada até liberação e auditoria imutável. |
+| **`ServicoChatAssistente`** | Canal WebSocket (`/api/v1/stream/assistente-executivo`) para interação conversacional em tempo real com a equipe. |
+
+<details>
+<summary><strong>🔎 Ver detalhamento técnico de cada agente</strong></summary>
+
+- **`AgenteAnaliseComportamental` (`backend/app/agents/analise_comportamental.py`):** consome `backend/app/data/historico_compras.json` (índices sazonais mensais, segmentos, ticket médio, afinidade por canal e horários de pico). Mapeia o público-alvo do briefing (ex.: *"idosos"* → Melhor Idade; *"gestantes"* → Gestantes e Mães), ordena categorias por `índice sazonal × afinidade`, alerta sobre canais de baixa afinidade e orienta o tema visual do `AgenteSinteseVisual`.
+- **`AgenteCompliance` (`backend/app/core/regras_compliance.py`):** audita título, texto de apoio, CTA, destaque promocional e condições da oferta. Separa **bloqueios** (impedem a peça de avançar) de **alertas** (orientam o revisor humano). Quando `GEMINI_API_KEY` está configurada, a análise por IA complementa o diagnóstico com apoio da base regulatória vetorial, sem nunca remover bloqueios determinísticos.
+- **`AgenteSinteseVisual` (`backend/app/agents/sintese_visual.py`):** combina o conceito de Copywriting, paleta/proporção de Design e categoria em alta da Análise Comportamental. Define composição em camadas (imagem base, gradiente de legibilidade, selo promocional, título, CTA, aviso legal e marca), gera SVG instantâneo sem chave externa e salva imagens geradas sob demanda via `POST /api/v1/sintese-visual/gerar` em `/criativos/`.
+- **`AgenteOtimizacaoContinua` (`backend/app/agents/otimizacao_continua.py`):** inicia cada par canal/formato com benchmarks de mercado e recalibra as estimativas conforme novas métricas reais (ou simuladas) entram. Valida o funil (`conversoes <= cliques <= impressoes`) e registra ajustes automáticos no campo `ajuste_aprendizado`, mantendo o texto ajustado sob auditoria do Compliance.
+
+</details>
 
 ---
 
-## Entidades e Agentes Especializados
+## 🔒 Governança e Máquina de Estados
 
-### 1. `AgenteOrquestrador`
-
-- **Finalidade:** Cérebro central e coordenador dos fluxos de trabalho.
-- **Atividades:** Gerencia o ciclo de vida do briefing, armazena o contexto estratégico da sessão e dispara os agentes especializados em sequência.
-
-### 2. `AgenteCopywriting`
-
-- **Finalidade:** Redação publicitária e estruturação de chamadas comerciais.
-- **Atividades:** Gera títulos de alto impacto (`titulo_principal`), textos de apoio e chamadas para ação (CTAs) customizadas para cada canal.
-
-### 3. `AgenteDesign`
-
-- **Finalidade:** Direção de arte e especificações visuais.
-- **Atividades:** Define formatos (Feed 1:1, Stories 9:16), paletas de cores e elementos obrigatórios de layout.
-
-### 4. `AgenteCompliance`
-
-- **Finalidade:** Auditoria de conformidade sanitária e regulatória.
-- **Atividades:** Audita título, texto de apoio, chamada, destaque promocional e condições da oferta em duas camadas:
-  - **Regras determinísticas** (`backend/app/core/regras_compliance.py`): rodam sempre, com ou sem IA. Separam **bloqueios**, que impedem a peça de seguir, de **alertas**, que orientam o revisor humano.
-  - **Análise por IA** (Gemini, quando há chave): só acrescenta apontamentos e nunca remove o que as regras encontraram.
-  - **Transparência de preços:** peça com oferta (percentual, preço, "Leve X Pague Y", frete grátis ou desconto) sem as condições do briefing recebe alerta. As condições informadas aparecem na arte.
-  - A auditoria automática nunca homologa uma peça: a decisão final é sempre humana.
-
-### 5. `ServicoChatAssistente`
-
-- **Finalidade:** Interface conversacional em tempo real.
-- **Atividades:** Gerencia o canal WebSocket (`/api/v1/stream/assistente-executivo`) para interagir com a equipe e sugerir melhorias baseadas no contexto.
-
-### 6. `AgenteAnaliseComportamental`
-
-- **Arquivo:** `backend/app/agents/analise_comportamental.py`
-- **Finalidade:** Análise de dados e do comportamento do cliente, a partir do histórico de compras e da sazonalidade.
-- **Base de dados:** `backend/app/data/historico_compras.json`, com índices sazonais mensais por categoria, segmentos de clientes (ticket médio, frequência, afinidade por canal, horários de pico) e calendário de datas comerciais.
-- **Atividades:**
-  - Identifica o segmento de clientes a partir do texto do público-alvo. Exemplos: "idosos" → Melhor Idade, "gestantes" → Gestantes e Mães. Sem correspondência, usa uma média ponderada de toda a base.
-  - Ordena as categorias por oportunidade no mês atual (índice sazonal × afinidade do segmento) e indica a tendência para o próximo mês.
-  - Lista as datas comerciais dos próximos 60 dias (ex.: Outubro Rosa, Black Friday).
-  - Recomenda canais e horários de publicação e alerta quando o briefing escolhe um canal com baixa afinidade histórica.
-  - A categoria de maior oportunidade orienta o tema visual gerado pelo `AgenteSinteseVisual`.
-
-### 7. `AgenteSinteseVisual`
-
-- **Arquivo:** `backend/app/agents/sintese_visual.py`
-- **Finalidade:** Geração e síntese visual integrada à IA generativa de imagens.
-- **Atividades:**
-  - Monta o **prompt de geração** a partir do conceito criativo (Copywriting), da paleta e da proporção (Design) e da categoria em alta (Análise Comportamental), junto com um **prompt negativo** alinhado às restrições sanitárias.
-  - Define a **composição em camadas**: imagem base, gradiente de legibilidade, selo promocional, título, CTA, aviso legal e elementos obrigatórios da marca.
-  - Gera uma **prévia SVG** do criativo na resolução do formato, de forma instantânea e sem depender de chave de API.
-  - Sob demanda, gera a **imagem base com IA** pela API Google Gemini (`POST /api/v1/sintese-visual/gerar`), salva o arquivo e o disponibiliza em `/criativos/<arquivo>.png`.
-- **Configuração:** defina `GEMINI_API_KEY` e, opcionalmente, `GEMINI_IMAGE_MODEL` em `backend/.env`. Sem a chave, o restante do fluxo funciona normalmente e só a geração por IA fica indisponível.
-
-### 8. `AgenteOtimizacaoContinua`
-
-- **Arquivo:** `backend/app/agents/otimizacao_continua.py`
-- **Finalidade:** Analytics pós-publicação e aprendizado evolutivo.
-- **Como o aprendizado funciona:** cada combinação de canal e formato começa com um **benchmark de mercado** de CTR e de taxa de conversão. A cada métrica registrada, a estimativa é atualizada por **suavização bayesiana**: com poucos dados, prevalece o benchmark; conforme as impressões se acumulam, prevalece o desempenho real observado, e o nível de confiança sobe.
-- **Atividades:**
-  - Registra impressões, cliques e conversões de cada publicação e devolve a estimativa antes e depois do registro.
-  - Inclui em cada criativo do briefing uma **previsão de desempenho** (`previsao_desempenho`).
-  - Aprende qual **mecânica promocional** (ex.: "Leve 3 Pague 2") converte melhor. Com pelo menos 3 publicações e ganho estimado de 15% ou mais, o orquestrador **substitui automaticamente** o destaque da nova campanha e registra o ajuste em `ajuste_aprendizado`. O texto ajustado continua passando pela auditoria de Compliance.
-  - Gera um relatório com ranking de canais e formatos, ranking de mecânicas promocionais e recomendações acionáveis.
-  - Permite **simular a publicação** da última campanha para demonstrar o ciclo de aprendizado sem dados reais.
-- **Observação:** assim como o contexto do orquestrador, o histórico de aprendizado fica em memória e é reiniciado quando o servidor reinicia.
-
-### 9. `ServicoGovernanca`
-
-- **Arquivo:** `backend/app/services/governanca_servico.py`
-- **Finalidade:** Controlar o ciclo de vida de cada peça e registrar quem decidiu o quê, quando e por quê.
-- **Fluxo de estados:**
+Nenhuma peça inadequada pode ser exportada: o fluxo de estados é validado exclusivamente no back-end e cada transição exige identificação do responsável.
 
 ```mermaid
-graph LR
-    Rascunho[Rascunho] -->|Enviar| Revisao[Em revisão]
-    Revisao -->|Aprovar com nome e motivo| Aprovado[Aprovado]
-    Revisao -->|Reprovar com nome e motivo| Reprovado[Reprovado]
-    Aprovado -->|Liberar| Liberado[Liberado]
-    Aprovado -->|Reprovar| Reprovado
-    Liberado -->|Recolher| Reprovado
-    Compliance[Bloqueio do Compliance] -->|Automático| Reprovado
-    Liberado -->|Único estado que exporta| Exportacao[Download da arte]
+stateDiagram-v2
+    [*] --> Reprovado : Bloqueio do Compliance (automático)
+    [*] --> Rascunho : Sem bloqueios
+    Rascunho --> Em_revisao : Enviar
+    Em_revisao --> Aprovado : Aprovar (nome + motivo)
+    Em_revisao --> Reprovado : Reprovar (nome + motivo)
+    Aprovado --> Liberado : Liberar
+    Aprovado --> Reprovado : Reprovar
+    Liberado --> Em_revisao : Recolher
+    Liberado --> Exportacao : Único estado que libera download da arte
 ```
 
-- **O que impede uma peça inadequada de ser publicada:**
-  - Peça com bloqueio nasce **reprovada**, sem caminho para aprovação. A correção é ajustar o briefing e gerar de novo, o que cria outra peça com nova auditoria. As demais peças da campanha seguem normalmente.
-  - As regras do fluxo ficam no back-end: não é possível pular etapas, e a exportação só funciona para peças liberadas.
-  - A imagem de IA é gerada a partir do prompt da peça já auditada, nunca de um texto livre, e não é gerada para peça bloqueada ou já decidida.
-- **Onde fica a aprovação humana:** na tela **Aprovações** (`/aprovacoes`) e na galeria do estúdio. Aprovar e reprovar exigem nome e motivo. Se a peça tiver imagem de IA, o revisor também precisa confirmar que a conferiu.
-- **Trilha de auditoria:** cada ação grava responsável, data, estados e motivo. Gatilhos do SQLite impedem alterar ou apagar esses registros.
-- **Limitação atual:** ainda não há login, então o nome do responsável é informado pela própria pessoa. A lista de termos é um ponto de partida e precisa de validação de um especialista regulatório.
+- **Bloqueio irreversível:** peça com bloqueio do Compliance nasce `reprovada`, sem caminho para aprovação (as demais peças da campanha seguem normalmente).
+- **Geração segura de imagem:** a imagem de IA só pode ser gerada a partir do prompt de uma peça já auditada em `rascunho` ou `em_revisao` — nunca para peças bloqueadas ou já decididas.
+- **Revisão humana rastreável:** aprovar e reprovar exigem nome e motivo; se houver imagem de IA, o revisor precisa confirmar `imagem_revisada: true`.
+- **Auditoria imutável:** triggers nativos do SQLite bloqueiam alterações ou exclusões na trilha de auditoria.
 
 ---
 
-## ⚙️ Fluxo de Requisições (Controller, Service e Memória)
+## 🛠️ Stack Tecnológica e Evolução
 
-```mermaid
-graph LR
-    User[Cliente / Briefing] -->|Requisição| FastAPI[Controller FastAPI]
-    FastAPI --> Service[Agente Orquestrador / Service]
-    Service --> Models[Modelos Pydantic]
-    Service --> Memory[(Memória Volátil da Sessão)]
-    Service --> Response[Resposta HTTP / WS]
-```
+### Stack Atual
+- **Back-end:** Python 3.11+, FastAPI, Uvicorn (ASGI), Pydantic v2, WebSockets.
+- **Orquestração & IA:** Protocolo MCP (*Model Context Protocol*), banco vetorial para regulamentações da Anvisa e integração sob demanda com Google Gemini API.
+- **Front-end:** Next.js (React), TypeScript, Tailwind CSS, WebSockets nativos.
+- **Persistência:** SQLite (`backend/dados/governanca.db`) com triggers de imutabilidade e volume Docker.
+- **Infraestrutura & Qualidade:** Docker (build multi-stage para Next.js standalone + imagem Python), `docker-compose.yml` com *health check*, `unittest` e ESLint.
 
----
-
-## 4. Funcionalidades Implementadas
-
-- **Estúdio de Criação Dinâmico:** Formulário de briefing estruturado com validações rigorosas em tempo real.
-- **Orquestração Automatizada de Campanhas:** Disparo de dados via API que aciona em cadeia Análise Comportamental, Copy, Design, Compliance, Síntese Visual e Otimização Contínua.
-- **Inteligência de Cliente e Sazonalidade:** Recomendações de categorias, canais, horários e datas comerciais com base no histórico de compras.
-- **Síntese Visual com IA Generativa:** Prompt de imagem, composição em camadas, prévia SVG instantânea e geração da imagem base via Google Gemini.
-- **Ciclo de Aprendizagem Contínua:** Registro de métricas pós-publicação, previsão de desempenho por canal e formato e ajuste automático da mecânica promocional.
-- **Assistente Executivo com WebSocket:** Canal de comunicação bidirecional de baixa latência para interação conversacional com IA.
-- **Auditoria Sanitária Ativa:** Regras determinísticas e análise por IA sobre todos os campos de texto da peça.
-- **Governança com Aprovação Humana:** Fluxo de estados, Central de Aprovação, trilha de auditoria persistente e exportação restrita a peças liberadas.
+### Limitações Conhecidas e Próximas Fases
+- **Autenticação e RBAC (próxima fase):** atualmente não há login; o nome do responsável na auditoria é informado na ação.
+- **Persistência do aprendizado e sessão:** o histórico do `AgenteOtimizacaoContinua` e o contexto do orquestrador permanecem em memória (reiniciados com o servidor), com evolução planejada para banco relacional cliente-servidor (ex.: SQL Server) em cenários multiusuário.
+- **Validação regulatória contínua:** a base atual de regras e termos sanitários serve como fundação técnica e deve ser homologada por especialista regulatório antes de uso em produção.
+- **Expansão visual:** suporte a múltiplos provedores de geração de imagem e composição automatizada da arte final sobre a imagem base.
 
 ---
 
-## 5. Regras de Negócio
+## 📡 Endpoints da API
 
-1. **Conformidade Sanitária Obrigatória:** Nenhuma peça é publicada sem aprovação humana registrada, e peças com termos vetados são bloqueadas sem possibilidade de aprovação.
-2. **Nomenclatura Estrita:** Todo o código, variáveis, métodos e mensagens de erro do sistema devem ser redigidos obrigatoriamente em **Português**.
-3. **Validação de Canais:** É obrigatório o preenchimento de ao menos um canal de distribuição e um nome de campanha com tamanho mínimo válido para disparar a orquestração.
-4. **Tratamento de Exceções Descritivo:** Falhas de validação ou processamento devem retornar códigos HTTP adequados acompanhados de mensagens claras e amigáveis em português.
+Documentação interativa (Swagger) disponível em `http://localhost:8000/docs`.
 
----
+| Método | Rota | Finalidade |
+| :--- | :--- | :--- |
+| `GET` | `/` e `/health` | Verificação de disponibilidade da API e *health check* do Docker (`{"status": "ok"}`). |
+| `GET` | `/status-orquestrador` | Estado operacional e contexto de campanha carregado na sessão. |
+| `POST` | `/api/v1/orquestracao/briefing` | Dispara a cadeia completa de agentes e retorna criativos, SVG, previsões e IDs de governança. |
+| `WS` | `/api/v1/stream/assistente-executivo` | Chat bidirecional em tempo real com o assistente executivo. |
+| `GET` | `/api/v1/analise/comportamento` | Executa análise comportamental isolada (`?publico_alvo=...&canais=...`). |
+| `POST` | `/api/v1/sintese-visual/gerar` | Gera imagem base via Gemini a partir de peça auditada (`404`, `409`, `502`, `503`). |
+| `POST` | `/api/v1/otimizacao/metricas` | Registra impressões, cliques e conversões com validação de funil (`422` se inválido). |
+| `POST` | `/api/v1/otimizacao/simular-publicacao` | Gera métricas sintéticas (`?semente=42`) para demonstrar o aprendizado contínuo. |
+| `GET` | `/api/v1/otimizacao/relatorio` | Ranking de canais, formatos, mecânicas promocionais e recomendações. |
+| `GET` | `/api/v1/governanca/pecas` | Lista peças cadastradas (`?limite=100`) ou detalha uma peça e sua trilha (`/{peca_id}`). |
+| `POST` | `/api/v1/governanca/pecas/{peca_id}/acoes` | Executa transição de estado (`enviar`, `aprovar`, `reprovar`, `liberar`). |
+| `GET` | `/api/v1/governanca/pecas/{peca_id}/exportar` | Exporta o SVG da peça liberada e grava o evento na trilha de auditoria. |
 
-## 6. Camadas da Aplicação (Model, Repository, Service, Controller)
+### Exemplos Principais
 
-Embora o projeto utilize uma arquitetura enxuta baseada em microsserviços FastAPI e serviços especializados, a separação lógica de responsabilidades segue o padrão corporativo:
-
-- **Model (Pydantic Schemas / DTOs):** Localizados em `main.py` e nos módulos de agentes, garantem a tipagem rigorosa e a validação de entrada e saída de dados (`RequisicaoBriefing`, `FormatoCanal`).
-- **Repository (Gerenciamento de Contexto):** O contexto da sessão fica em memória dentro do `AgenteOrquestrador`. Peças, estados e trilha de auditoria ficam no SQLite, pelo `ServicoGovernanca`.
-- **Service (Regras de Negócio):** Composto pelos serviços dedicados como o `ServicoChatAssistente` e as regras de tomada de decisão.
-- **Controller (Rotas da API):** Endpoints do FastAPI mapeados em `main.py` que controlam o fluxo HTTP e WebSocket.
-
----
-
-## 7. Endpoints da API
-
-### 1. Rota Raiz (Health Check)
-
-- **URL:** `GET /`
-- **Descrição:** Verifica se o servidor FastAPI está operacional.
-- **Resposta de Sucesso (200 OK):** JSON com o status do sistema.
-
-### 1.1. Health Check
-
-- **URL:** `GET /health`
-- **Descrição:** Retorna `{"status": "ok"}`. Usado pelo front-end para indicar a conexão com o servidor e pelo Docker para verificar a saúde do container.
-
-### 2. Status do Orquestrador
-
-- **URL:** `GET /status-orquestrador`
-- **Descrição:** Retorna o estado operacional e se há contexto de campanha carregado na sessão.
-
-### 3. Orquestração de Briefing
-
-- **URL:** `POST /api/v1/orquestracao/briefing`
-- **Descrição:** Recebe o briefing preenchido, executa a cadeia de agentes especializados e retorna o plano completo de canais, criativos e auditoria. A resposta inclui `analise_comportamental`, `recomendacoes_otimizacao` e, em cada formato, `sintese_visual` (prompt, composição e prévia SVG), `previsao_desempenho`, `ajuste_aprendizado` e `governanca` (identificador, estado e auditoria da peça). Peças bloqueadas voltam na resposta como reprovadas, sem interromper as demais.
-- **Payload Exemplo (JSON):**
-
+**1. Orquestrar campanha (`POST /api/v1/orquestracao/briefing`)**
 ```json
 {
   "nomeCampanha": "Saúde e Bem-Estar",
@@ -242,36 +179,28 @@ Embora o projeto utilize uma arquitetura enxuta baseada em microsserviços FastA
 }
 ```
 
-### 4. WebSocket do Assistente Executivo
-
-- **URL:** `WS /api/v1/stream/assistente-executivo`
-- **Descrição:** Canal bidirecional em tempo real para o chat com o assistente inteligente. Envia mensagem inicial contextualizada ao conectar e escuta mensagens subsequentes.
-
-### 5. Análise de Comportamento do Cliente
-
-- **URL:** `GET /api/v1/analise/comportamento?publico_alvo=idosos&canais=WhatsApp,TikTok`
-- **Descrição:** Executa o `AgenteAnaliseComportamental` de forma isolada e retorna o segmento identificado, as categorias prioritárias do mês, as datas comerciais próximas, os canais e horários recomendados e os insights.
-
-### 6. Geração de Imagem com IA
-
-- **URL:** `POST /api/v1/sintese-visual/gerar`
-- **Descrição:** Gera a imagem base de uma peça em rascunho ou em revisão pela API Google Gemini, usando o prompt já auditado. A imagem fica vinculada à peça e entra na trilha de auditoria. Retorna `url_imagem` (ex.: `/criativos/criativo_20261026_....jpg`, servido pelo próprio back-end) e a peça atualizada.
-- **Erros:** `404` para peça inexistente; `409` quando o estado da peça não permite gerar imagem; `503` quando `GEMINI_API_KEY` não está configurada; `502` quando o provedor falha.
-- **Payload Exemplo (JSON):**
-
+**2. Aprovar peça na governança (`POST /api/v1/governanca/pecas/{peca_id}/acoes`)**
 ```json
 {
-  "pecaId": "identificador retornado em governanca.peca_id",
+  "acao": "aprovar",
+  "responsavel": "Ana Revisora",
+  "motivo": "Texto e condições conferidos.",
+  "imagem_revisada": false
+}
+```
+
+<details>
+<summary><strong>📄 Ver payloads de Síntese Visual, Métricas e roteiro de demonstração do aprendizado</strong></summary>
+
+**Gerar imagem com IA (`POST /api/v1/sintese-visual/gerar`)**
+```json
+{
+  "pecaId": "identificador-retornado-em-governanca.peca_id",
   "responsavel": "Ana Revisora"
 }
 ```
 
-### 7. Registro de Métricas Pós-Publicação
-
-- **URL:** `POST /api/v1/otimizacao/metricas`
-- **Descrição:** Registra o desempenho real de uma publicação e realimenta o `AgenteOtimizacaoContinua`. Valida o funil: cliques não podem passar das impressões, nem conversões dos cliques (`422` caso contrário).
-- **Payload Exemplo (JSON):**
-
+**Registrar métricas pós-publicação (`POST /api/v1/otimizacao/metricas`)**
 ```json
 {
   "canal": "Instagram",
@@ -284,201 +213,103 @@ Embora o projeto utilize uma arquitetura enxuta baseada em microsserviços FastA
 }
 ```
 
-### 8. Simulação de Publicação (Demonstração)
+**Roteiro rápido para testar o aprendizado contínuo:**
+1. Envie um briefing em `POST /api/v1/orquestracao/briefing`.
+2. Execute `POST /api/v1/otimizacao/simular-publicacao?semente=42` (ou registre métricas reais) algumas vezes.
+3. Consulte `GET /api/v1/otimizacao/relatorio`.
+4. Envie um novo briefing e compare os campos `previsao_desempenho` e `ajuste_aprendizado`.
 
-- **URL:** `POST /api/v1/otimizacao/simular-publicacao?semente=42`
-- **Descrição:** Gera métricas sintéticas, próximas dos benchmarks de mercado, para todos os formatos da última campanha orquestrada e as registra no ciclo de aprendizado. Retorna `409` se nenhum briefing foi enviado ainda.
-
-### 9. Relatório de Otimização
-
-- **URL:** `GET /api/v1/otimizacao/relatorio`
-- **Descrição:** Retorna os ciclos de aprendizado, os totais consolidados, o ranking de canais e formatos, o ranking de mecânicas promocionais e as recomendações.
-
-### 10. Governança das Peças
-
-- **Listar peças:** `GET /api/v1/governanca/pecas?limite=100`
-- **Consultar uma peça e sua trilha:** `GET /api/v1/governanca/pecas/{peca_id}`
-- **Executar uma ação:** `POST /api/v1/governanca/pecas/{peca_id}/acoes`, com `acao` igual a `enviar`, `aprovar`, `reprovar` ou `liberar`. `aprovar` e `reprovar` exigem `motivo`; `imagem_revisada` é obrigatório na aprovação de peça com imagem de IA.
-- **Exportar a arte:** `GET /api/v1/governanca/pecas/{peca_id}/exportar?responsavel=Ana%20Revisora`. Retorna o SVG e registra a exportação.
-- **Erros:** `404` para peça inexistente; `409` para ação não permitida no estado atual; `422` para dados obrigatórios ausentes.
-- **Payload Exemplo da ação (JSON):**
-
-```json
-{
-  "acao": "aprovar",
-  "responsavel": "Ana Revisora",
-  "motivo": "Texto e condições conferidos.",
-  "imagem_revisada": false
-}
-```
-
-> 💡 **Roteiro de demonstração do aprendizado:** envie um briefing → chame `simular-publicacao` (ou registre métricas reais) algumas vezes → consulte o `relatorio` → envie um novo briefing e compare `previsao_desempenho` e `ajuste_aprendizado`. Todos os endpoints podem ser testados pelo Swagger em http://localhost:8000/docs.
+</details>
 
 ---
 
-## 8. Testes
+## 🚀 Como Executar
 
-Com o ambiente virtual ativo, na pasta `backend`:
+### Opção A — Docker (recomendada)
 
-```powershell
-python -m unittest discover -s tests -t .
-```
+Pré-requisito: [Docker Desktop](https://www.docker.com/products/docker-desktop/) em execução.
 
-Os testes usam um banco temporário e não chamam a API do Gemini.
+```bash
+# 1. Clone o repositório
+git clone [https://github.com/AlexCaitete/retail-creative-engine.git](https://github.com/AlexCaitete/retail-creative-engine.git)
+cd retail-creative-engine
 
----
+# 2. (Opcional) Configure variáveis de ambiente apenas se quiser gerar imagens via Gemini
+cp backend/.env.example backend/.env
 
-## 9. Como Executar o Projeto
-
-O projeto tem duas partes que precisam estar rodando ao mesmo tempo:
-
-| Serviço                                      | Tecnologia       | Endereço                |
-| -------------------------------------------- | ---------------- | ----------------------- |
-| **Back-end** (API + WebSocket da assistente) | Python / FastAPI | `http://localhost:8000` |
-| **Front-end** (Estúdio de Criação)           | Next.js          | `http://localhost:3000` |
-
-Existem duas formas de executar:
-
-- **Opção A – Docker (recomendada para avaliar ou demonstrar):** sobe tudo com um único comando, sem precisar instalar Python nem Node.js.
-- **Opção B – Execução local (recomendada para desenvolver):** cada parte roda em um terminal, com recarregamento automático a cada alteração no código.
-
----
-
-### Opção A: Executando com Docker
-
-#### Pré-requisitos
-
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) instalado.
-- O Docker Desktop precisa estar **aberto e em execução**. O ícone da baleia na bandeja do sistema deve indicar _"Engine running"_.
-
-Para conferir se o Docker está funcionando, rode:
-
-```powershell
-docker --version
-docker compose version
-```
-
-#### Passo 1: Abrir um terminal na raiz do projeto
-
-A raiz é a pasta `retail-creative-engine`, onde fica o arquivo `docker-compose.yml`.
-
-#### Passo 2: (Opcional) Criar o arquivo de variáveis de ambiente
-
-O projeto funciona sem esse arquivo. Crie-o somente se precisar configurar chaves de API:
-
-```powershell
-copy backend\.env.example backend\.env
-```
-
-Depois, edite `backend\.env` e preencha os valores necessários.
-
-#### Passo 3: Construir as imagens e subir os containers
-
-```powershell
+# 3. Construa e suba back-end + front-end com health check automático
 docker compose up --build
 ```
 
-O que esse comando faz:
+> No Windows (CMD/PowerShell), use `copy backend\.env.example backend\.env`. Sem `GEMINI_API_KEY`, todo o sistema funciona normalmente (incluindo prévia SVG e compliance determinístico), ficando indisponível apenas a geração de imagens por IA.
 
-1. Constrói a imagem do **back-end** (`backend/Dockerfile`): instala as dependências Python e prepara o servidor Uvicorn.
-2. Constrói a imagem do **front-end** (`frontend/Dockerfile`): instala as dependências, gera o build de produção do Next.js (`next build`) e monta uma imagem final enxuta.
-3. Sobe o back-end e aguarda o _health check_ (`GET /health`) confirmar que a API está saudável.
-4. Só então sobe o front-end.
+### Acessos
+| Interface | Endereço |
+| :--- | :--- |
+| **Estúdio de Criação** | `http://localhost:3000` |
+| **Sala da Assistente (WebSocket)** | `http://localhost:3000/assistente` |
+| **Central de Aprovações** | `http://localhost:3000/aprovacoes` |
+| **Swagger UI (API)** | `http://localhost:8000/docs` |
+| **Health Check** | `http://localhost:8000/health` |
 
-> ⏳ **O primeiro build pode levar vários minutos**, principalmente por causa da instalação das bibliotecas Python. Nas próximas execuções o Docker reaproveita o cache e o processo fica bem mais rápido.
+<details>
+<summary><strong>🛠️ Comandos úteis do Docker, execução local (sem Docker) e solução de problemas</strong></summary>
 
-A aplicação está pronta quando aparecer no terminal algo parecido com:
+#### Comandos úteis (Docker)
+| Ação | Comando |
+| :--- | :--- |
+| Subir em segundo plano | `docker compose up --build -d` |
+| Verificar containers e status de saúde | `docker compose ps` |
+| Acompanhar logs | `docker compose logs -f` |
+| Logs apenas do back-end | `docker compose logs -f backend` |
+| Parar e remover containers | `docker compose down` |
 
-```
-retail_creative_engine_backend   | INFO:     Uvicorn running on http://0.0.0.0:8000
-retail_creative_engine_frontend  | ✓ Ready in ...
-```
+#### Opção B — Execução Local (hot reload para desenvolvimento)
+Pré-requisitos: **Python 3.11+** e **Node.js 20+**.
 
-#### Passo 4: Acessar a aplicação
-
-- **Estúdio de Criação:** http://localhost:3000
-- **Sala da Assistente:** http://localhost:3000/assistente
-- **Aprovações:** http://localhost:3000/aprovacoes
-- **Documentação da API (Swagger):** http://localhost:8000/docs
-
-#### Comandos úteis
-
-| Ação                                         | Comando                          |
-| -------------------------------------------- | -------------------------------- |
-| Subir em segundo plano, liberando o terminal | `docker compose up --build -d`   |
-| Ver os containers e o status de saúde        | `docker compose ps`              |
-| Acompanhar os logs                           | `docker compose logs -f`         |
-| Ver os logs de um serviço só                 | `docker compose logs -f backend` |
-| Parar e remover os containers                | `docker compose down`            |
-| Reconstruir depois de alterar o código       | `docker compose up --build`      |
-
-> ℹ️ No Docker, a aplicação roda em **modo de produção** e não tem recarregamento automático. Depois de alterar o código, rode `docker compose up --build` de novo. Para desenvolver com _hot reload_, use a Opção B.
-
-#### Problemas comuns
-
-- **`error during connect` / `cannot find the file specified`:** o Docker Desktop não está aberto. Inicie-o e aguarde até ele indicar _"Engine running"_.
-- **`port is already allocated`:** a porta 3000 ou 8000 já está em uso, por exemplo pela execução local da Opção B. Encerre o outro processo ou rode `docker compose down`.
-- **Front-end mostra o servidor como desconectado:** confira se o back-end está saudável com `docker compose ps`. A coluna `STATUS` deve mostrar `healthy`.
-
----
-
-### Opção B: Executando Localmente (sem Docker)
-
-#### Pré-requisitos
-
-- **Python 3.11** ou superior. Confira com `python --version`.
-- **Node.js 20** ou superior. Confira com `node --version`.
-
-#### Passo 1: Executando o Back-end (FastAPI)
-
-Abra um terminal PowerShell na raiz do projeto e execute:
-
+**Terminal 1 — Back-end (FastAPI):**
 ```powershell
 cd backend
-
-# 1. Cria o ambiente virtual (apenas na primeira vez)
 python -m venv venv
-
-# 2. Ativa o ambiente virtual
 .\venv\Scripts\Activate.ps1
-
-# 3. Instala as dependências (apenas na primeira vez)
 pip install -r requirements.txt
-
-# 4. (Opcional) Cria o arquivo de variáveis de ambiente
-copy .env.example .env
-
-# 5. Inicia o servidor com recarregamento automático
+copy .env.example .env   # opcional
 uvicorn app.main:aplicativo --host 0.0.0.0 --port 8000 --reload --reload-dir app
 ```
+*(Se o PowerShell bloquear a ativação do `venv`, execute uma vez: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.)*
 
-> 💡 Se o PowerShell bloquear a ativação do ambiente virtual com um erro de _execution policy_, rode uma única vez:
-> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
-
-- _Verifique se a API está no ar:_ http://localhost:8000/health. A resposta deve ser `{"status":"ok"}`.
-- _Acesse a documentação interativa (Swagger):_ http://localhost:8000/docs
-
-Deixe esse terminal aberto. Se ele for fechado, o servidor para.
-
-#### Passo 2: Executando o Front-end (Next.js)
-
-Abra um **segundo terminal** PowerShell na raiz do projeto e execute:
-
+**Terminal 2 — Front-end (Next.js):**
 ```powershell
 cd frontend
-
-# 1. Instala as dependências (apenas na primeira vez)
 npm install
-
-# 2. Inicia o servidor de desenvolvimento
 npm run dev
 ```
 
-- _Acesse o Estúdio de Criação em:_ http://localhost:3000
-- _Acesse a Sala da Assistente em:_ http://localhost:3000/assistente
+#### Problemas comuns
+- **`error during connect` / `cannot find the file specified`:** o Docker Desktop não está aberto ou ainda está inicializando.
+- **`port is already allocated`:** as portas `3000` ou `8000` já estão ocupadas; encerre o processo local ou rode `docker compose down`.
+- **Front-end desconectado:** confira com `docker compose ps` se o serviço `backend` está marcado como `healthy`.
 
-#### Encerrando
-
-Em cada um dos terminais, pressione `Ctrl + C`. Para sair do ambiente virtual Python, digite `deactivate`.
+</details>
 
 ---
+
+## 🧪 Testes Automatizados
+
+Com o ambiente virtual ativo na pasta `backend/`:
+
+```bash
+python -m unittest discover -s tests -t .
+```
+
+- Os testes executam contra um **banco SQLite temporário isolado** e **não dependem da API externa do Google Gemini**, garantindo execução rápida e reproduzível.
+- Cobrem regras determinísticas de compliance, transições da máquina de estados na governança, proteção da trilha de auditoria e validações de métricas/orquestração.
+
+---
+
+## 👥 Contribuidores
+
+| Integrante | GitHub |
+| :--- | :--- |
+| **Alex Alves Caitete** | [@AlexCaitete](https://github.com/AlexCaitete) |
+| **Bruno Assunção** | [@brunooassuncao](https://github.com/brunooassuncao) |
